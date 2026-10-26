@@ -71,16 +71,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: _currentNavIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                HapticHelper.medium();
-                TaskEditorSheet.show(context);
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Нове завдання'),
-            ).animate().scale(duration: 250.ms, curve: Curves.easeOutBack)
-          : null,
+      floatingActionButton: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 110),
+        reverseDuration: const Duration(milliseconds: 110),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.88, end: 1.0).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: _currentNavIndex == 0
+            ? FloatingActionButton.extended(
+                key: const ValueKey('fab_new_task'),
+                onPressed: () {
+                  HapticHelper.medium();
+                  TaskEditorSheet.show(context);
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Нове завдання'),
+              )
+            : const SizedBox.shrink(key: ValueKey('fab_empty')),
+      ),
     );
   }
 }
