@@ -6,6 +6,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/haptic_helper.dart';
 import '../../blocs/auth/auth_cubit.dart';
 import '../../blocs/task/task_cubit.dart';
+import '../../widgets/analytics/activity_heatmap.dart';
 import '../../widgets/common/custom_button.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -16,8 +17,6 @@ class ProfileScreen extends StatelessWidget {
     final authState = context.watch<AuthCubit>().state;
     final taskState = context.watch<TaskCubit>().state;
     final user = authState.user;
-
-    final completionPercentage = (taskState.completionRate * 100).toInt();
 
     return Scaffold(
       appBar: AppBar(
@@ -88,54 +87,11 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppDimensions.xl),
 
-            // Productivity Analytics Section
+            // Activity Heatmap & Streak Section (GitHub style)
             Text('Особиста продуктивність', style: AppTypography.titleLarge),
             const SizedBox(height: AppDimensions.md),
 
-            // Stat Cards Grid
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    title: 'Всього задач',
-                    value: '${taskState.totalCount}',
-                    icon: Icons.assignment_outlined,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.md),
-                Expanded(
-                  child: _StatCard(
-                    title: 'Виконано',
-                    value: '${taskState.completedCount}',
-                    icon: Icons.check_circle_outline,
-                    color: AppColors.completed,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    title: 'Успішність',
-                    value: '$completionPercentage%',
-                    icon: Icons.trending_up_rounded,
-                    color: AppColors.secondary,
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.md),
-                Expanded(
-                  child: _StatCard(
-                    title: 'Протерміновано',
-                    value: '${taskState.overdueCount}',
-                    icon: Icons.warning_amber_rounded,
-                    color: AppColors.overdue,
-                  ),
-                ),
-              ],
-            ),
+            ActivityHeatmap(tasks: taskState.tasks),
             const SizedBox(height: AppDimensions.xl),
 
             // App Settings Section
@@ -196,46 +152,6 @@ class ProfileScreen extends StatelessWidget {
                 },
               ),
             const SizedBox(height: AppDimensions.xl),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _StatCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(title, style: AppTypography.bodySmall),
-                Icon(icon, size: 20, color: color),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.sm),
-            Text(
-              value,
-              style: AppTypography.displayLarge.copyWith(fontSize: 26, color: color),
-            ),
           ],
         ),
       ),

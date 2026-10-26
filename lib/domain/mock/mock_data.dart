@@ -207,6 +207,124 @@ class MockData {
         projectColorHex: '#059669',
         tags: [],
       ),
+      // Historical completed tasks for GitHub-style Activity Heatmap & Streak
+      TaskModel(
+        id: 'task-hist-1',
+        title: 'Оформити титульну сторінку та зміст звіту',
+        priority: 'medium',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 1, hours: 2)), // Yesterday
+        projectId: 'p1',
+        projectName: 'Навчання (ПДС)',
+      ),
+      TaskModel(
+        id: 'task-hist-2',
+        title: 'Синхронізувати локальний кеш SQLite',
+        priority: 'high',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 1, hours: 5)), // Yesterday
+        projectId: 'p2',
+        projectName: 'Робочі проєкти',
+      ),
+      TaskModel(
+        id: 'task-hist-3',
+        title: 'Перевірити схему 3NF для сутностей tasks і reminders',
+        priority: 'critical',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 2, hours: 3)), // 2 days ago
+        projectId: 'p1',
+        projectName: 'Навчання (ПДС)',
+      ),
+      TaskModel(
+        id: 'task-hist-4',
+        title: 'Ранкова пробіжка 5 км у парку',
+        priority: 'medium',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 3, hours: 4)), // 3 days ago
+        projectId: 'p4',
+        projectName: 'Здоровʼя та спорт',
+      ),
+      TaskModel(
+        id: 'task-hist-5',
+        title: 'Узгодити стек бібліотек: bloc, drift, slidable',
+        priority: 'high',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 3, hours: 8)), // 3 days ago
+        projectId: 'p2',
+        projectName: 'Робочі проєкти',
+      ),
+      TaskModel(
+        id: 'task-hist-6',
+        title: 'Прибирання робочого столу та організація кабелів',
+        priority: 'low',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 4, hours: 6)), // 4 days ago
+        projectId: 'p3',
+        projectName: 'Особисте та дім',
+      ),
+      TaskModel(
+        id: 'task-hist-7',
+        title: 'Скласти список літератури до теоретичного розділу',
+        priority: 'medium',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 5, hours: 2)), // 5 days ago
+        projectId: 'p1',
+        projectName: 'Навчання (ПДС)',
+      ),
+      TaskModel(
+        id: 'task-hist-8',
+        title: 'Розробити Use Case діаграму в draw.io',
+        priority: 'high',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 7, hours: 3)),
+        projectId: 'p1',
+        projectName: 'Навчання (ПДС)',
+      ),
+      TaskModel(
+        id: 'task-hist-9',
+        title: 'Налаштувати аналізатор коду analysis_options.yaml',
+        priority: 'medium',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 9, hours: 4)),
+        projectId: 'p2',
+        projectName: 'Робочі проєкти',
+      ),
+      TaskModel(
+        id: 'task-hist-10',
+        title: 'Пройти опитування щодо якості навчального курсу',
+        priority: 'low',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 12, hours: 2)),
+        projectId: 'p1',
+        projectName: 'Навчання (ПДС)',
+      ),
+      TaskModel(
+        id: 'task-hist-11',
+        title: 'Кардіо-тренування та вправи на прес',
+        priority: 'medium',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 14, hours: 1)),
+        projectId: 'p4',
+        projectName: 'Здоровʼя та спорт',
+      ),
+      TaskModel(
+        id: 'task-hist-12',
+        title: 'Купити продукти та вітаміни на тиждень',
+        priority: 'low',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 18, hours: 5)),
+        projectId: 'p3',
+        projectName: 'Особисте та дім',
+      ),
+      TaskModel(
+        id: 'task-hist-13',
+        title: 'Спроєктувати схему реплікації Cloud Firestore',
+        priority: 'critical',
+        status: 'completed',
+        completedAt: now.subtract(const Duration(days: 22, hours: 3)),
+        projectId: 'p2',
+        projectName: 'Робочі проєкти',
+      ),
     ];
   }
 }
