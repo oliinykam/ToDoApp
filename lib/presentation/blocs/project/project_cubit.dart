@@ -44,7 +44,7 @@ class ProjectCubit extends Cubit<ProjectState> {
         ));
 
   void selectProject(String? projectId) {
-    if (state.selectedProjectId == projectId) {
+    if (projectId == null || state.selectedProjectId == projectId) {
       emit(state.copyWith(clearSelection: true));
     } else {
       emit(state.copyWith(selectedProjectId: projectId));

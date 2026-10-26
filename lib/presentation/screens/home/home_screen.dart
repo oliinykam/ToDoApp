@@ -36,10 +36,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _currentNavIndex,
-        children: const [
-          _TasksDashboardView(),
-          ProjectsScreen(),
-          ProfileScreen(),
+        children: [
+          _TasksDashboardView(
+            onNavigateToProjects: () {
+              HapticHelper.selection();
+              setState(() => _currentNavIndex = 1);
+            },
+          ),
+          const ProjectsScreen(),
+          const ProfileScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -81,7 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _TasksDashboardView extends StatelessWidget {
-  const _TasksDashboardView();
+  final VoidCallback? onNavigateToProjects;
+
+  const _TasksDashboardView({this.onNavigateToProjects});
 
   void _handleDelete(BuildContext context, TaskModel task) {
     final taskCubit = context.read<TaskCubit>();
@@ -225,6 +232,14 @@ class _TasksDashboardView extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
+                ActionChip(
+                  avatar: const Icon(Icons.tune_rounded, size: 14),
+                  label: const Text('Керувати...'),
+                  onPressed: () {
+                    HapticHelper.light();
+                    onNavigateToProjects?.call();
+                  },
+                ),
               ],
             ),
           ),

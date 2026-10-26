@@ -61,6 +61,25 @@ void main() {
       expect(cubit.state.visibleTasks.first.title.contains('лабораторної'), true);
     });
 
+    test('Project filter can be set and cleared by passing null', () {
+      cubit.setProjectFilter('p1');
+      expect(cubit.state.selectedProjectId, 'p1');
+      expect(cubit.state.visibleTasks.every((t) => t.projectId == 'p1'), true);
+
+      // Clearing with null (e.g. clicking "Усі проєкти")
+      cubit.setProjectFilter(null);
+      expect(cubit.state.selectedProjectId, isNull);
+    });
+
+    test('Project filter can be toggled off by passing same id', () {
+      cubit.setProjectFilter('p2');
+      expect(cubit.state.selectedProjectId, 'p2');
+
+      // Toggling off
+      cubit.setProjectFilter('p2');
+      expect(cubit.state.selectedProjectId, isNull);
+    });
+
     test('Save task adds new task to list', () {
       final initialCount = cubit.state.tasks.length;
       final newTask = TaskModel(

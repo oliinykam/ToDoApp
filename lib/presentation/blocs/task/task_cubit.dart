@@ -302,7 +302,7 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   void setPriorityFilter(String? priority) {
-    if (state.selectedPriority == priority) {
+    if (priority == null || state.selectedPriority == priority) {
       emit(state.copyWith(clearPriorityFilter: true));
     } else {
       emit(state.copyWith(selectedPriority: priority));
@@ -310,7 +310,7 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   void setProjectFilter(String? projectId) {
-    if (state.selectedProjectId == projectId) {
+    if (projectId == null || state.selectedProjectId == projectId) {
       emit(state.copyWith(clearProjectFilter: true));
     } else {
       emit(state.copyWith(selectedProjectId: projectId));
