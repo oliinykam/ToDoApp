@@ -1,0 +1,121 @@
+# ==============================================================================
+# Flutter / Dart / Pub
+# ==============================================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/coverage/
+**/doc/api/
+lib/generated_plugin_registrant.dart
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# ==============================================================================
+# Android
+# ==============================================================================
+**/android/local.properties
+**/android/.gradle/
+**/android/captures/
+**/android/.cxx/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+crashlytics-build.properties
+
+# Keystores, Signing & Android Credentials
+key.properties
+**/android/key.properties
+*.keystore
+*.jks
+*.p12
+*.cer
+*.mobileprovision
+
+# ==============================================================================
+# iOS & macOS
+# ==============================================================================
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/app.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/flutter_assets/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/**/xcuserdata/
+**/ios/**/*.xcworkspace/xcuserdata/
+**/ios/**/*.xcodeproj/xcuserdata/
+**/DerivedData/
+
+# ==============================================================================
+# Environment Variables, Secrets & API Keys
+# ==============================================================================
+.env
+.env.*
+*.env
+!*.env.example
+*service-account*.json
+firebase-adminsdk*.json
+*.pem
+*.key
+
+# ==============================================================================
+# IDEs & Code Editors
+# ==============================================================================
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Visual Studio Code
+.vscode/
+
+# General editor backups & temporary files
+*.swp
+*.bak
+*~
+*.class
+*.log
+*.pyc
+.history
+.atom/
+.buildlog/
+.svn/
+.swiftpm/
+
+# ==============================================================================
+# Operating System Files
+# ==============================================================================
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==============================================================================
+# AI Assistants & Local Agent Workspaces
+# ==============================================================================
+.agent/
+.agents/
+.gemini/
+AGENT/
