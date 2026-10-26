@@ -130,55 +130,60 @@ class _TasksDashboardView extends StatelessWidget {
           floating: true,
           pinned: true,
           snap: false,
-          expandedHeight: 110,
-          flexibleSpace: FlexibleSpaceBar(
-            titlePadding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: 12),
-            title: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  headerDate,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                  ),
-                ),
-                Text(
-                  'Мої завдання',
-                  style: AppTypography.titleLarge.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          toolbarHeight: 68,
+          centerTitle: false,
+          titleSpacing: 8,
+          backgroundColor: AppColors.background,
+          surfaceTintColor: Colors.transparent,
           leading: Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: GestureDetector(
-              onTap: () {
-                HapticHelper.light();
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                );
-              },
-              child: CircleAvatar(
-                radius: 18,
-                backgroundColor: AppColors.primaryContainer,
-                child: Text(
-                  (authState.user?.fullName.isNotEmpty == true
-                      ? authState.user!.fullName.substring(0, 1).toUpperCase()
-                      : 'U'),
-                  style: AppTypography.labelLarge.copyWith(color: AppColors.primary),
+            padding: const EdgeInsets.only(left: AppDimensions.lg),
+            child: Center(
+              child: GestureDetector(
+                onTap: () {
+                  HapticHelper.light();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                  );
+                },
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: AppColors.primaryContainer,
+                  child: Text(
+                    (authState.user?.fullName.isNotEmpty == true
+                        ? authState.user!.fullName.substring(0, 1).toUpperCase()
+                        : 'U'),
+                    style: AppTypography.titleMedium.copyWith(color: AppColors.primary),
+                  ),
                 ),
               ),
             ),
           ),
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                headerDate,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                'Мої завдання',
+                style: AppTypography.titleLarge.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 19,
+                ),
+              ),
+            ],
+          ),
           actions: [
             const SyncStatusBadge(status: 'synced'),
-            const SizedBox(width: 4),
+            const SizedBox(width: 2),
             IconButton(
-              icon: const Icon(Icons.search),
+              icon: const Icon(Icons.search, size: 22),
               tooltip: 'Пошук',
               onPressed: () {
                 HapticHelper.light();
@@ -188,13 +193,14 @@ class _TasksDashboardView extends StatelessWidget {
               },
             ),
             IconButton(
-              icon: const Icon(Icons.sort_rounded),
+              icon: const Icon(Icons.sort_rounded, size: 22),
               tooltip: 'Сортування',
               onPressed: () => SortBottomSheet.show(context),
             ),
             IconButton(
               icon: Icon(
                 Icons.filter_list_rounded,
+                size: 22,
                 color: (state.selectedProjectId != null || state.selectedPriority != null)
                     ? AppColors.primary
                     : null,
@@ -202,7 +208,7 @@ class _TasksDashboardView extends StatelessWidget {
               tooltip: 'Фільтри',
               onPressed: () => FilterBottomSheet.show(context),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
           ],
         ),
 
