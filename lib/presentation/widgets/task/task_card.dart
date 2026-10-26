@@ -1,0 +1,278 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_dimensions.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/haptic_helper.dart';
+import '../../../domain/models/task_model.dart';
+import 'deadline_badge.dart';
+import 'priority_badge.dart';
+import 'subtask_progress_bar.dart';
+import 'task_checkbox.dart';
+
+class TaskCard extends StatelessWidget {
+  final TaskModel task;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onToggleComplete;
+  final VoidCallback onTogglePin;
+  final VoidCallback onEdit;
+  final VoidCallback onReschedule;
+  final VoidCallback onDelete;
+
+  const TaskCard({
+    super.key,
+    required this.task,
+    required this.onTap,
+    required this.onToggleComplete,
+    required this.onTogglePin,
+    required this.onEdit,
+    required this.onReschedule,
+    required this.onDelete,
+  });
+
+  Color _parseColor(String? hex) {
+    if (hex == null || hex.isEmpty) return AppColors.primary;
+    try {
+      final clean = hex.replaceAll('#', '');
+      return Color(int.parse('FF$clean', radix: 16));
+    } catch (_) {
+      return AppColors.primary;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: 5),
+      child: ClipRRect(
+        borderRadius: AppDimensions.roundedLg,
+        child: Slidable(
+          key: ValueKey(task.id),
+
+          // Swipe Right actions: Complete & Pin
+          startActionPane: ActionPane(
+            motion: const DrawerMotion(),
+            extentRatio: 0.5,
+            children: [
+              SlidableAction(
+                onPressed: (_) {
+                  HapticHelper.medium();
+                  onToggleComplete(!task.isCompleted);
+                },
+                backgroundColor: AppColors.completed,
+                foregroundColor: Colors.white,
+                icon: task.isCompleted ? Icons.undo_rounded : Icons.check_rounded,
+                label: task.isCompleted ? 'Відновити' : 'Виконати',
+              ),
+              SlidableAction(
+                onPressed: (_) {
+                  HapticHelper.light();
+                  onTogglePin();
+                },
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                icon: task.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+                label: task.isPinned ? 'Відкріпити' : 'Закріпити',
+              ),
+            ],
+          ),
+
+          // Swipe Left actions: Edit, Reschedule, Delete
+          endActionPane: ActionPane(
+            motion: const DrawerMotion(),
+            extentRatio: 0.65,
+            children: [
+              SlidableAction(
+                onPressed: (_) {
+                  HapticHelper.light();
+                  onEdit();
+                },
+                backgroundColor: AppColors.priorityMedium,
+                foregroundColor: Colors.white,
+                icon: Icons.edit_outlined,
+                label: 'Змінити',
+              ),
+              SlidableAction(
+                onPressed: (_) {
+                  HapticHelper.light();
+                  onReschedule();
+                },
+                backgroundColor: const Color(0xFF6366F1), // Indigo
+                foregroundColor: Colors.white,
+                icon: Icons.event_repeat,
+                label: 'Дедлайн',
+              ),
+              SlidableAction(
+                onPressed: (_) {
+                  HapticHelper.heavy();
+                  onDelete();
+                },
+                backgroundColor: AppColors.priorityCritical,
+                foregroundColor: Colors.white,
+                icon: Icons.delete_outline,
+                label: 'Видалити',
+              ),
+            ],
+          ),
+
+          child: InkWell(
+            onTap: () {
+              HapticHelper.light();
+              onTap();
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: task.isCompleted
+                    ? AppColors.surfaceVariant.withValues(alpha: 0.6)
+                    : AppColors.cardColor,
+                borderRadius: AppDimensions.roundedLg,
+                border: Border.all(
+                  color: task.isPinned
+                      ? AppColors.primary.withValues(alpha: 0.5)
+                      : (task.isOverdue && !task.isCompleted
+                          ? AppColors.overdue.withValues(alpha: 0.4)
+                          : AppColors.outline),
+                  width: task.isPinned ? 1.5 : 1.0,
+                ),
+              ),
+              padding: const EdgeInsets.all(AppDimensions.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top Row: Checkbox + Title + Pin Indicator
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: TaskCheckbox(
+                          isCompleted: task.isCompleted,
+                          onChanged: onToggleComplete,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              task.title,
+                              style: AppTypography.titleMedium.copyWith(
+                                decoration: task.isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                color: task.isCompleted
+                                    ? AppColors.textMuted
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                            if (task.description != null && task.description!.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                task.description!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: task.isCompleted
+                                      ? AppColors.textMuted
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (task.isPinned) ...[
+                        const SizedBox(width: AppDimensions.sm),
+                        const Icon(
+                          Icons.push_pin_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  // Bottom Metadata Bar: Badges, Categories & Subtasks
+                  const SizedBox(height: AppDimensions.md),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // Priority
+                      PriorityBadge(priority: task.priority),
+
+                      // Deadline
+                      if (task.dueDate != null)
+                        DeadlineBadge(
+                          dueDate: task.dueDate,
+                          isCompleted: task.isCompleted,
+                        ),
+
+                      // Checklist progress
+                      if (task.totalSubtasks > 0)
+                        SubtaskProgressBar(
+                          total: task.totalSubtasks,
+                          completed: task.completedSubtasks,
+                        ),
+
+                      // Category Pill
+                      if (task.projectName != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceVariant,
+                            borderRadius: AppDimensions.roundedFull,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: _parseColor(task.projectColorHex),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                task.projectName!,
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Tags
+                      for (final tag in task.tags.take(2))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceVariant,
+                            borderRadius: AppDimensions.roundedFull,
+                          ),
+                          child: Text(
+                            '#${tag.name}',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
