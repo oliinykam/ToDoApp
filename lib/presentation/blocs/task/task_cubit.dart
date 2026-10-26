@@ -1,0 +1,319 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
+import '../../../domain/mock/mock_data.dart';
+import '../../../domain/models/task_model.dart';
+
+enum TaskFilterTab { all, today, scheduled, completed, overdue }
+
+enum TaskSortOption { byDeadline, byPriority, alphabetical, newestFirst }
+
+class TaskState {
+  final List<TaskModel> tasks;
+  final TaskFilterTab activeTab;
+  final String? selectedProjectId;
+  final String? selectedPriority;
+  final String searchQuery;
+  final TaskSortOption sortBy;
+  final TaskModel? lastDeletedTask;
+
+  const TaskState({
+    required this.tasks,
+    this.activeTab = TaskFilterTab.all,
+    this.selectedProjectId,
+    this.selectedPriority,
+    this.searchQuery = '',
+    this.sortBy = TaskSortOption.byDeadline,
+    this.lastDeletedTask,
+  });
+
+  // Analytics counts
+  int get totalCount => tasks.length;
+  int get completedCount => tasks.where((t) => t.isCompleted).length;
+  int get overdueCount => tasks.where((t) => t.isOverdue).length;
+  int get todayCount {
+    final now = DateTime.now();
+    return tasks.where((t) {
+      if (t.isCompleted || t.dueDate == null) return false;
+      return t.dueDate!.year == now.year &&
+          t.dueDate!.month == now.month &&
+          t.dueDate!.day == now.day;
+    }).length;
+  }
+
+  double get completionRate => totalCount == 0 ? 0.0 : completedCount / totalCount;
+
+  /// Returns sorted & filtered tasks matching active criteria
+  List<TaskModel> get visibleTasks {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    var list = tasks.where((task) {
+      // 1. Search Query
+      if (searchQuery.isNotEmpty) {
+        final query = searchQuery.toLowerCase();
+        final matchTitle = task.title.toLowerCase().contains(query);
+        final matchDesc = (task.description ?? '').toLowerCase().contains(query);
+        final matchTags = task.tags.any((t) => t.name.toLowerCase().contains(query));
+        if (!matchTitle && !matchDesc && !matchTags) return false;
+      }
+
+      // 2. Project Filter
+      if (selectedProjectId != null && task.projectId != selectedProjectId) {
+        return false;
+      }
+
+      // 3. Priority Filter
+      if (selectedPriority != null && task.priority != selectedPriority) {
+        return false;
+      }
+
+      // 4. Tab Filter
+      switch (activeTab) {
+        case TaskFilterTab.all:
+          return true;
+        case TaskFilterTab.today:
+          if (task.dueDate == null) return false;
+          final d = DateTime(task.dueDate!.year, task.dueDate!.month, task.dueDate!.day);
+          return d.isAtSameMomentAs(today);
+        case TaskFilterTab.scheduled:
+          if (task.dueDate == null) return false;
+          return task.dueDate!.isAfter(now) && !task.isCompleted;
+        case TaskFilterTab.completed:
+          return task.isCompleted;
+        case TaskFilterTab.overdue:
+          return task.isOverdue;
+      }
+    }).toList();
+
+    // Sorting
+    list.sort((a, b) {
+      // Always put pinned items first (if not viewing completed)
+      if (activeTab != TaskFilterTab.completed) {
+        if (a.isPinned && !b.isPinned) return -1;
+        if (!a.isPinned && b.isPinned) return 1;
+      }
+
+      switch (sortBy) {
+        case TaskSortOption.byDeadline:
+          if (a.dueDate == null && b.dueDate == null) return 0;
+          if (a.dueDate == null) return 1;
+          if (b.dueDate == null) return -1;
+          return a.dueDate!.compareTo(b.dueDate!);
+
+        case TaskSortOption.byPriority:
+          final pMap = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3};
+          final pA = pMap[a.priority] ?? 4;
+          final pB = pMap[b.priority] ?? 4;
+          return pA.compareTo(pB);
+
+        case TaskSortOption.alphabetical:
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+
+        case TaskSortOption.newestFirst:
+          return b.createdAt.compareTo(a.createdAt);
+      }
+    });
+
+    return list;
+  }
+
+  TaskState copyWith({
+    List<TaskModel>? tasks,
+    TaskFilterTab? activeTab,
+    String? selectedProjectId,
+    bool clearProjectFilter = false,
+    String? selectedPriority,
+    bool clearPriorityFilter = false,
+    String? searchQuery,
+    TaskSortOption? sortBy,
+    TaskModel? lastDeletedTask,
+    bool clearLastDeleted = false,
+  }) {
+    return TaskState(
+      tasks: tasks ?? this.tasks,
+      activeTab: activeTab ?? this.activeTab,
+      selectedProjectId: clearProjectFilter
+          ? null
+          : (selectedProjectId ?? this.selectedProjectId),
+      selectedPriority: clearPriorityFilter
+          ? null
+          : (selectedPriority ?? this.selectedPriority),
+      searchQuery: searchQuery ?? this.searchQuery,
+      sortBy: sortBy ?? this.sortBy,
+      lastDeletedTask: clearLastDeleted
+          ? null
+          : (lastDeletedTask ?? this.lastDeletedTask),
+    );
+  }
+}
+
+class TaskCubit extends Cubit<TaskState> {
+  static const _uuid = Uuid();
+
+  TaskCubit() : super(TaskState(tasks: MockData.getInitialTasks()));
+
+  /// Optimistic toggle completion for immediate UI feedback (< 50 ms)
+  void toggleTaskCompletion(String taskId) {
+    final updatedList = state.tasks.map((task) {
+      if (task.id == taskId) {
+        final newStatus = task.isCompleted ? 'todo' : 'completed';
+        final newCompletedAt = task.isCompleted ? null : DateTime.now();
+
+        // Also update subtasks if completing main task
+        final updatedSubtasks = task.isCompleted
+            ? task.subtasks
+            : task.subtasks.map((s) => s.copyWith(isCompleted: true)).toList();
+
+        return task.copyWith(
+          status: newStatus,
+          completedAt: newCompletedAt,
+          clearCompletedAt: task.isCompleted,
+          subtasks: updatedSubtasks,
+          syncStatus: 'pending',
+        );
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
+
+  /// Toggle pin
+  void togglePinTask(String taskId) {
+    final updatedList = state.tasks.map((task) {
+      if (task.id == taskId) {
+        return task.copyWith(
+          isPinned: !task.isPinned,
+          syncStatus: 'pending',
+        );
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
+
+  /// Toggle subtask completion
+  void toggleSubtaskCompletion(String taskId, String subtaskId) {
+    final updatedList = state.tasks.map((task) {
+      if (task.id == taskId) {
+        final updatedSubtasks = task.subtasks.map((sub) {
+          if (sub.id == subtaskId) {
+            return sub.copyWith(isCompleted: !sub.isCompleted);
+          }
+          return sub;
+        }).toList();
+
+        // If all subtasks completed, auto-complete parent task
+        final allCompleted = updatedSubtasks.isNotEmpty &&
+            updatedSubtasks.every((s) => s.isCompleted);
+
+        return task.copyWith(
+          subtasks: updatedSubtasks,
+          status: allCompleted ? 'completed' : (task.isCompleted ? 'in_progress' : task.status),
+          completedAt: allCompleted ? DateTime.now() : (task.isCompleted ? null : task.completedAt),
+          clearCompletedAt: !allCompleted && task.isCompleted,
+          syncStatus: 'pending',
+        );
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
+
+  /// Reschedule deadline (e.g. from swipe menu)
+  void rescheduleTask(String taskId, DateTime? newDeadline) {
+    final updatedList = state.tasks.map((task) {
+      if (task.id == taskId) {
+        return task.copyWith(
+          dueDate: newDeadline,
+          clearDueDate: newDeadline == null,
+          syncStatus: 'pending',
+        );
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
+
+  /// Delete task with undo capability
+  void deleteTask(String taskId) {
+    TaskModel? target;
+    try {
+      target = state.tasks.firstWhere((t) => t.id == taskId);
+    } catch (_) {}
+
+    final updated = state.tasks.where((t) => t.id != taskId).toList();
+    emit(state.copyWith(
+      tasks: updated,
+      lastDeletedTask: target,
+    ));
+  }
+
+  /// Undo last deletion
+  void undoDelete() {
+    if (state.lastDeletedTask != null) {
+      final updated = List<TaskModel>.from(state.tasks)..add(state.lastDeletedTask!);
+      emit(state.copyWith(
+        tasks: updated,
+        clearLastDeleted: true,
+      ));
+    }
+  }
+
+  /// Create new task or save edited task
+  void saveTask(TaskModel task) {
+    final existingIndex = state.tasks.indexWhere((t) => t.id == task.id);
+    List<TaskModel> updated;
+
+    if (existingIndex >= 0) {
+      updated = List<TaskModel>.from(state.tasks);
+      updated[existingIndex] = task.copyWith(
+        updatedAt: DateTime.now(),
+        syncStatus: 'pending',
+      );
+    } else {
+      final newTask = task.id.isEmpty
+          ? task.copyWith(
+              id: _uuid.v4(),
+              createdAt: DateTime.now(),
+              updatedAt: DateTime.now(),
+              syncStatus: 'pending',
+            )
+          : task;
+      updated = List<TaskModel>.from(state.tasks)..insert(0, newTask);
+    }
+
+    emit(state.copyWith(tasks: updated));
+  }
+
+  void setFilterTab(TaskFilterTab tab) {
+    emit(state.copyWith(activeTab: tab));
+  }
+
+  void setSearchQuery(String query) {
+    emit(state.copyWith(searchQuery: query));
+  }
+
+  void setSortOption(TaskSortOption sort) {
+    emit(state.copyWith(sortBy: sort));
+  }
+
+  void setPriorityFilter(String? priority) {
+    if (state.selectedPriority == priority) {
+      emit(state.copyWith(clearPriorityFilter: true));
+    } else {
+      emit(state.copyWith(selectedPriority: priority));
+    }
+  }
+
+  void setProjectFilter(String? projectId) {
+    if (state.selectedProjectId == projectId) {
+      emit(state.copyWith(clearProjectFilter: true));
+    } else {
+      emit(state.copyWith(selectedProjectId: projectId));
+    }
+  }
+}
