@@ -37,11 +37,10 @@ class _HomeScreenState extends State<HomeScreen> {
       listenWhen: (prev, curr) => prev.user?.id != curr.user?.id,
       listener: (context, authState) {
         final newUserId = authState.user?.id;
-        final isLogout = authState.status == AuthStatus.unauthenticated ||
-            (authState.isGuest && (authState.user?.id == 'guest-1'));
+        // Purge previous session data so anonymous tasks disappear upon login
         context.read<TaskCubit>().switchUser(
               newUserId,
-              clearPreviousData: isLogout,
+              clearPreviousData: true,
             );
       },
       child: Scaffold(
