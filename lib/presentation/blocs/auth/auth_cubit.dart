@@ -10,11 +10,13 @@ class AuthState {
   final AuthStatus status;
   final UserModel? user;
   final String? errorMessage;
+  final bool isLoading;
 
   const AuthState({
     required this.status,
     this.user,
     this.errorMessage,
+    this.isLoading = false,
   });
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
@@ -25,11 +27,13 @@ class AuthState {
     UserModel? user,
     String? errorMessage,
     bool clearError = false,
+    bool? isLoading,
   }) {
     return AuthState(
       status: status ?? this.status,
       user: user ?? this.user,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      isLoading: isLoading ?? this.isLoading,
     );
   }
 }
@@ -141,6 +145,76 @@ class AuthCubit extends Cubit<AuthState> {
         ),
       ));
     }
+  }
+
+  Future<void> registerWithEmail({
+    required String email,
+    required String password,
+    String? fullName,
+  }) async {
+    if (email.isEmpty || !email.contains('@')) {
+      emit(state.copyWith(errorMessage: 'Введіть коректну адресу електронної пошти'));
+      return;
+    }
+    if (password.length < 6) {
+      emit(state.copyWith(errorMessage: 'Пароль має містити щонайменше 6 символів'));
+      return;
+    }
+
+    emit(state.copyWith(isLoading: true, clearError: true));
+    final repo = _authRepository;
+    if (repo != null) {
+      try {
+        await repo.signUp(
+          email: email,
+          password: password,
+          fullName: fullName,
+        );
+        emit(state.copyWith(isLoading: false));
+      } catch (e) {
+        emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      }
+    } else {
+      emit(AuthState(
+        status: AuthStatus.authenticated,
+        user: UserModel(
+          id: 'u-${DateTime.now().millisecondsSinceEpoch}',
+          fullName: fullName ?? email.split('@').first,
+          email: email,
+          isAnonymous: false,
+        ),
+        isLoading: false,
+      ));
+    }
+  }
+
+  Future<void> signInWithGoogle() async {
+    emit(state.copyWith(isLoading: true, clearError: true));
+    final repo = _authRepository;
+    if (repo != null) {
+      try {
+        await repo.signInWithGoogle();
+        emit(state.copyWith(isLoading: false));
+      } catch (e) {
+        emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      }
+    } else {
+      // Mock Google sign in
+      emit(const AuthState(
+        status: AuthStatus.authenticated,
+        user: UserModel(
+          id: 'u-google-1',
+          fullName: 'Google Користувач',
+          email: 'user@gmail.com',
+          isAnonymous: false,
+        ),
+        isLoading: false,
+      ));
+    }
+  }
+
+  void clearError() {
+    emit(state.copyWith(clearError: true));
   }
 
   Future<void> signOut() async {

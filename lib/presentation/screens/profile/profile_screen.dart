@@ -7,6 +7,7 @@ import '../../../core/utils/haptic_helper.dart';
 import '../../blocs/auth/auth_cubit.dart';
 import '../../blocs/task/task_cubit.dart';
 import '../../widgets/analytics/activity_heatmap.dart';
+import '../../widgets/auth/auth_modal_sheet.dart';
 import '../../widgets/common/custom_button.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -146,7 +147,7 @@ class ProfileScreen extends StatelessWidget {
                 icon: Icons.login,
                 onPressed: () {
                   HapticHelper.medium();
-                  context.read<AuthCubit>().loginWithEmail('andrii.oliinyk.23@pnu.edu.ua', '123456');
+                  AuthModalSheet.show(context);
                 },
               )
             else
