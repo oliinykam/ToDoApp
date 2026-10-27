@@ -7,6 +7,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/haptic_helper.dart';
 import '../../../domain/models/task_model.dart';
+import '../../blocs/auth/auth_cubit.dart';
 import '../../blocs/project/project_cubit.dart';
 import '../../blocs/task/task_cubit.dart';
 import '../../widgets/category/category_chip.dart';
@@ -130,6 +131,7 @@ class _TasksDashboardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final taskCubit = context.watch<TaskCubit>();
     final projectCubit = context.watch<ProjectCubit>();
+    final authState = context.watch<AuthCubit>().state;
 
     final state = taskCubit.state;
     final visibleTasks = state.visibleTasks;
@@ -159,25 +161,16 @@ class _TasksDashboardView extends StatelessWidget {
                     MaterialPageRoute(builder: (_) => const ProfileScreen()),
                   );
                 },
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.outline, width: 1),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Image.asset(
-                      'assets/images/Icon_white.png',
-                      fit: BoxFit.cover,
+                child: CircleAvatar(
+                  radius: 19,
+                  backgroundColor: AppColors.primaryContainer,
+                  child: Text(
+                    (authState.user?.fullName.isNotEmpty == true
+                        ? authState.user!.fullName.substring(0, 1).toUpperCase()
+                        : 'U'),
+                    style: AppTypography.titleMedium.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
