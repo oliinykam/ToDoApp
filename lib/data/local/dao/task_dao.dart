@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
-import '../../database/local_database.dart';
-import '../../database/db_extensions.dart';
+import '../database/local_database.dart';
+import '../database/db_extensions.dart';
 
 /// Data-transfer map returned by Firestore / SQLite for a task row.
 typedef TaskRow = Map<String, dynamic>;

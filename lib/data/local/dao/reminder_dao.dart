@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
-import '../../database/local_database.dart';
-import '../../database/db_extensions.dart';
+import '../database/local_database.dart';
+import '../database/db_extensions.dart';
 
 typedef ReminderRow = Map<String, dynamic>;
 

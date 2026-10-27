@@ -1,5 +1,5 @@
 import 'package:sqflite/sqflite.dart';
-import '../../database/local_database.dart';
+import '../database/local_database.dart';
 
 typedef ProjectRow = Map<String, dynamic>;
 typedef TagRow = Map<String, dynamic>;
