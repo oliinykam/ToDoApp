@@ -69,9 +69,9 @@ class TaskCard extends StatelessWidget {
                   HapticHelper.light();
                   onTogglePin();
                 },
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.star,
                 foregroundColor: Colors.white,
-                icon: task.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+                icon: task.isPinned ? Icons.star_outline_rounded : Icons.star_rounded,
                 label: task.isPinned ? 'Відкріпити' : 'Закріпити',
               ),
             ],
@@ -128,7 +128,7 @@ class TaskCard extends StatelessWidget {
                 borderRadius: AppDimensions.roundedLg,
                 border: Border.all(
                   color: task.isPinned
-                      ? AppColors.primary.withValues(alpha: 0.5)
+                      ? AppColors.star.withValues(alpha: 0.5)
                       : (task.isOverdue && !task.isCompleted
                           ? AppColors.overdue.withValues(alpha: 0.4)
                           : AppColors.outline),
@@ -139,7 +139,7 @@ class TaskCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top Row: Checkbox + Title + Pin Indicator
+                  // Top Row: Checkbox + Title + Star Pin Button
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -182,14 +182,41 @@ class TaskCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (task.isPinned) ...[
-                        const SizedBox(width: AppDimensions.sm),
-                        const Icon(
-                          Icons.push_pin_rounded,
-                          size: 16,
-                          color: AppColors.primary,
+                      const SizedBox(width: AppDimensions.xs),
+                      // Direct Star Button for Quick Pin / Unpin
+                      Tooltip(
+                        message: task.isPinned ? 'Відкріпити' : 'Закріпити',
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              HapticHelper.light();
+                              onTogglePin();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                transitionBuilder: (child, anim) => ScaleTransition(
+                                  scale: anim,
+                                  child: child,
+                                ),
+                                child: Icon(
+                                  task.isPinned
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  key: ValueKey<bool>(task.isPinned),
+                                  size: 22,
+                                  color: task.isPinned
+                                      ? AppColors.star
+                                      : AppColors.starInactive,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
 

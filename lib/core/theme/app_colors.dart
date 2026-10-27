@@ -56,6 +56,10 @@ class AppColors {
   static const Color syncPending = Color(0xFFF59E0B);
   static const Color syncOffline = Color(0xFF94A3B8);
 
+  // Star / Pin Colors
+  static const Color star = Color(0xFFF59E0B);
+  static const Color starInactive = Color(0xFFCBD5E1);
+
   // Project Tag Default Colors
   static const List<Color> categoryPalette = [
     Color(0xFF2563EB), // Blue

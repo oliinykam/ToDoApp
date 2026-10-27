@@ -460,9 +460,13 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                       ),
                       const SizedBox(height: AppDimensions.lg),
 
-                      // Pin toggle
+                      // Pin toggle with Star Icon
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
+                        secondary: Icon(
+                          _isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                          color: _isPinned ? AppColors.star : AppColors.starInactive,
+                        ),
                         title: const Text('Закріпити зверху списку'),
                         value: _isPinned,
                         onChanged: (val) {
