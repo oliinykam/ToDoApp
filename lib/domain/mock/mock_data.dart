@@ -19,7 +19,7 @@ class MockData {
   static final List<ProjectModel> initialProjects = [
     const ProjectModel(
       id: 'p1',
-      name: 'Навчання (ПДС)',
+      name: 'Навчання',
       colorHex: '#7C3AED', // Purple
       iconName: 'school',
       orderIndex: 0,
@@ -71,7 +71,7 @@ class MockData {
         dueDate: DateTime(now.year, now.month, now.day, 18, 0), // Today 18:00
         reminderInterval: '1_hour_before',
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
         projectColorHex: '#7C3AED',
         tags: [initialTags[0], initialTags[1]],
         subtasks: const [
@@ -147,7 +147,7 @@ class MockData {
         dueDate: now.subtract(const Duration(hours: 3)), // Overdue!
         reminderInterval: '24_hours_before',
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
         projectColorHex: '#7C3AED',
         tags: [initialTags[0], initialTags[4]],
       ),
@@ -215,7 +215,7 @@ class MockData {
         status: 'completed',
         completedAt: now.subtract(const Duration(days: 1, hours: 2)), // Yesterday
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
       ),
       TaskModel(
         id: 'task-hist-2',
@@ -233,7 +233,7 @@ class MockData {
         status: 'completed',
         completedAt: now.subtract(const Duration(days: 2, hours: 3)), // 2 days ago
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
       ),
       TaskModel(
         id: 'task-hist-4',
@@ -269,7 +269,7 @@ class MockData {
         status: 'completed',
         completedAt: now.subtract(const Duration(days: 5, hours: 2)), // 5 days ago
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
       ),
       TaskModel(
         id: 'task-hist-8',
@@ -278,7 +278,7 @@ class MockData {
         status: 'completed',
         completedAt: now.subtract(const Duration(days: 7, hours: 3)),
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
       ),
       TaskModel(
         id: 'task-hist-9',
@@ -296,7 +296,7 @@ class MockData {
         status: 'completed',
         completedAt: now.subtract(const Duration(days: 12, hours: 2)),
         projectId: 'p1',
-        projectName: 'Навчання (ПДС)',
+        projectName: 'Навчання',
       ),
       TaskModel(
         id: 'task-hist-11',
