@@ -118,6 +118,13 @@ class AuthRepository implements IAuthRepository {
 
     final user = credential.user;
     if (user != null) {
+      await _createOrUpdateFirestoreProfile(
+        userId: user.uid,
+        email: email,
+        fullName: user.displayName ?? email.split('@').first,
+        avatarUrl: user.photoURL,
+      );
+
       final token = await user.getIdToken();
       if (token != null) {
         await _secureStorage.write(key: _keyToken, value: token);

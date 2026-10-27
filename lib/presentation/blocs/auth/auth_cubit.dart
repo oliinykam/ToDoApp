@@ -119,6 +119,15 @@ class AuthCubit extends Cubit<AuthState> {
       try {
         await repo.signIn(email: email, password: password);
       } catch (e) {
+        // If user account is not registered yet in this fresh Firebase project, auto-register
+        try {
+          await repo.signUp(
+            email: email,
+            password: password,
+            fullName: email.split('@').first,
+          );
+          return;
+        } catch (_) {}
         emit(state.copyWith(errorMessage: e.toString()));
       }
     } else {
