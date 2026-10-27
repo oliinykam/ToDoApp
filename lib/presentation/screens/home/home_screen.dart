@@ -199,7 +199,15 @@ class _TasksDashboardView extends StatelessWidget {
             ],
           ),
           actions: [
-            const SyncStatusBadge(status: 'synced'),
+            SyncStatusBadge(
+              status: authState.isGuest
+                  ? (state.tasks.any((t) => t.syncStatus == 'pending')
+                      ? 'pending'
+                      : 'local')
+                  : (state.tasks.any((t) => t.syncStatus == 'pending')
+                      ? 'pending'
+                      : 'synced'),
+            ),
             const SizedBox(width: 2),
             IconButton(
               icon: const Icon(Icons.search, size: 22),

@@ -76,8 +76,7 @@ class TaskState {
           final d = DateTime(task.dueDate!.year, task.dueDate!.month, task.dueDate!.day);
           return d.isAtSameMomentAs(today);
         case TaskFilterTab.scheduled:
-          if (task.dueDate == null) return false;
-          return task.dueDate!.isAfter(now) && !task.isCompleted;
+          return !task.isCompleted;
         case TaskFilterTab.completed:
           return task.isCompleted;
         case TaskFilterTab.overdue:
@@ -87,7 +86,13 @@ class TaskState {
 
     // Sorting
     list.sort((a, b) {
-      // Always put pinned items first (if not viewing completed)
+      // 1. Uncompleted tasks always go to the top (except in completed tab)
+      if (activeTab != TaskFilterTab.completed) {
+        if (!a.isCompleted && b.isCompleted) return -1;
+        if (a.isCompleted && !b.isCompleted) return 1;
+      }
+
+      // 2. Always put pinned items first (if not viewing completed)
       if (activeTab != TaskFilterTab.completed) {
         if (a.isPinned && !b.isPinned) return -1;
         if (!a.isPinned && b.isPinned) return 1;
