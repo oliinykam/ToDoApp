@@ -31,6 +31,11 @@ class MockTaskRepository implements ITaskRepository {
 
   @override
   Stream<List<TaskModel>> watchPinnedTasks(String userId) => Stream.value([]);
+
+  @override
+  Future<void> clearUserData(String userId) async {
+    pendingTasks.clear();
+  }
 }
 
 void main() {

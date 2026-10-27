@@ -151,11 +151,12 @@ class ProfileScreen extends StatelessWidget {
               )
             else
               CustomButton(
-                label: 'Перейти в гостьовий режим',
+                label: 'Вийти в гостьовий режим (очистити сесію)',
                 variant: ButtonVariant.outlined,
                 icon: Icons.logout,
                 onPressed: () {
                   HapticHelper.medium();
+                  context.read<TaskCubit>().switchUser('guest-1', clearPreviousData: true);
                   context.read<AuthCubit>().continueAsGuest();
                 },
               ),

@@ -157,7 +157,7 @@ class TaskState {
 class TaskCubit extends Cubit<TaskState> {
   static const _uuid = Uuid();
   final ITaskRepository? _repository;
-  final String _userId;
+  String _userId;
   StreamSubscription<List<TaskModel>>? _tasksSubscription;
 
   TaskCubit({
@@ -172,9 +172,10 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   void _listenToRepository() {
+    _tasksSubscription?.cancel();
     _tasksSubscription = _repository!.watchTasks(_userId).listen(
       (loadedTasks) {
-        if (!isClosed && loadedTasks.isNotEmpty) {
+        if (!isClosed) {
           emit(state.copyWith(tasks: loadedTasks));
         }
       },
@@ -182,6 +183,33 @@ class TaskCubit extends Cubit<TaskState> {
         // Keep in-memory tasks on stream error
       },
     );
+  }
+
+  /// Switch the active user session (e.g. on login or logout).
+  /// If [clearPreviousData] is true, deletes all local records for the previous user from the device.
+  Future<void> switchUser(String? newUserId, {bool clearPreviousData = false}) async {
+    final oldUserId = _userId;
+    final targetId = (newUserId != null && newUserId.isNotEmpty) ? newUserId : 'guest-1';
+    if (oldUserId == targetId) return;
+
+    _tasksSubscription?.cancel();
+    _userId = targetId;
+
+    if (clearPreviousData && _repository != null) {
+      await _repository.clearUserData(oldUserId);
+    }
+
+    emit(state.copyWith(tasks: []));
+
+    if (_repository != null) {
+      _listenToRepository();
+    } else {
+      if (targetId == 'guest-1') {
+        emit(state.copyWith(tasks: []));
+      } else {
+        emit(state.copyWith(tasks: MockData.getInitialTasks()));
+      }
+    }
   }
 
   @override

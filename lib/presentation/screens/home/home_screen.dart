@@ -33,69 +33,81 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentNavIndex,
-        children: [
-          _TasksDashboardView(
-            onNavigateToProjects: () {
-              HapticHelper.selection();
-              setState(() => _currentNavIndex = 1);
-            },
-          ),
-          const ProjectsScreen(),
-          const ProfileScreen(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentNavIndex,
-        onDestinationSelected: (idx) {
-          HapticHelper.selection();
-          setState(() => _currentNavIndex = idx);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.check_box_outlined),
-            selectedIcon: Icon(Icons.check_box),
-            label: 'Завдання',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            selectedIcon: Icon(Icons.folder),
-            label: 'Проєкти',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Профіль',
-          ),
-        ],
-      ),
-      floatingActionButton: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 110),
-        reverseDuration: const Duration(milliseconds: 110),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.88, end: 1.0).animate(animation),
-              child: child,
+    return BlocListener<AuthCubit, AuthState>(
+      listenWhen: (prev, curr) => prev.user?.id != curr.user?.id,
+      listener: (context, authState) {
+        final newUserId = authState.user?.id;
+        final isLogout = authState.status == AuthStatus.unauthenticated ||
+            (authState.isGuest && (authState.user?.id == 'guest-1'));
+        context.read<TaskCubit>().switchUser(
+              newUserId,
+              clearPreviousData: isLogout,
+            );
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentNavIndex,
+          children: [
+            _TasksDashboardView(
+              onNavigateToProjects: () {
+                HapticHelper.selection();
+                setState(() => _currentNavIndex = 1);
+              },
             ),
-          );
-        },
-        child: _currentNavIndex == 0
-            ? FloatingActionButton.extended(
-                key: const ValueKey('fab_new_task'),
-                onPressed: () {
-                  HapticHelper.medium();
-                  TaskEditorSheet.show(context);
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Нове завдання'),
-              )
-            : const SizedBox.shrink(key: ValueKey('fab_empty')),
+            const ProjectsScreen(),
+            const ProfileScreen(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _currentNavIndex,
+          onDestinationSelected: (idx) {
+            HapticHelper.selection();
+            setState(() => _currentNavIndex = idx);
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.check_box_outlined),
+              selectedIcon: Icon(Icons.check_box),
+              label: 'Завдання',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: 'Проєкти',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Профіль',
+            ),
+          ],
+        ),
+        floatingActionButton: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 110),
+          reverseDuration: const Duration(milliseconds: 110),
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.88, end: 1.0).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: _currentNavIndex == 0
+              ? FloatingActionButton.extended(
+                  key: const ValueKey('fab_new_task'),
+                  onPressed: () {
+                    HapticHelper.medium();
+                    TaskEditorSheet.show(context);
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Нове завдання'),
+                )
+              : const SizedBox.shrink(key: ValueKey('fab_empty')),
+        ),
       ),
     );
   }

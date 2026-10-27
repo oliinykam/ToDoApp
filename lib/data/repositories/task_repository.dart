@@ -249,6 +249,12 @@ class TaskRepository implements ITaskRepository {
     _notifySubscribers(userId);
   }
 
+  @override
+  Future<void> clearUserData(String userId) async {
+    await _taskDao.deleteAllTasksForUser(userId);
+    _notifySubscribers(userId);
+  }
+
   // ─── Hydration & Helpers ──────────────────────────────────────────────────
 
   Future<List<TaskModel>> _hydrateAll(List<Map<String, dynamic>> rows) async {

@@ -48,6 +48,11 @@ class FakeTaskRepository implements ITaskRepository {
   Stream<List<TaskModel>> watchPinnedTasks(String userId) {
     return Stream.value(storage.values.where((t) => t.isPinned).toList());
   }
+
+  @override
+  Future<void> clearUserData(String userId) async {
+    storage.clear();
+  }
 }
 
 class FakeNotificationService implements INotificationService {

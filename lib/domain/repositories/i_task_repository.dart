@@ -28,4 +28,7 @@ abstract class ITaskRepository {
 
   /// Returns all tasks that need to be replicated to Firestore.
   Future<List<TaskModel>> getPendingMutations(String userId);
+
+  /// Purges all local tasks for [userId] (used upon logout or account deletion).
+  Future<void> clearUserData(String userId);
 }

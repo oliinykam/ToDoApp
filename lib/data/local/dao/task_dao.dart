@@ -58,6 +58,12 @@ class TaskDao {
     await db.delete('tasks', where: 'task_id = ?', whereArgs: [taskId]);
   }
 
+  /// Hard-delete all tasks belonging to [userId] on logout or account wipe.
+  Future<void> deleteAllTasksForUser(String userId) async {
+    final db = await _database;
+    await db.delete('tasks', where: 'user_id = ?', whereArgs: [userId]);
+  }
+
   // ─── Read ─────────────────────────────────────────────────────────────────
 
   /// Returns all non-archived tasks for [userId].
