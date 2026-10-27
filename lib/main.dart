@@ -1,26 +1,82 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'core/theme/app_theme.dart';
+import 'data/notifications/notification_service.dart';
+import 'data/repositories/auth_repository.dart';
+import 'data/repositories/task_repository.dart';
+import 'data/sync/sync_queue_manager.dart';
 import 'presentation/blocs/auth/auth_cubit.dart';
 import 'presentation/blocs/project/project_cubit.dart';
 import 'presentation/blocs/task/task_cubit.dart';
 import 'presentation/screens/home/home_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProfPracTodoApp());
+
+  // 1. Initialize Firebase
+  var isFirebaseReady = false;
+  try {
+    await Firebase.initializeApp();
+    isFirebaseReady = true;
+    debugPrint('Firebase successfully initialized');
+  } catch (e) {
+    debugPrint('Firebase initialization skipped or failed: $e');
+  }
+
+  // 2. Initialize native push & local notification channels
+  final notificationService = NotificationService();
+  try {
+    await notificationService.initialise();
+  } catch (e) {
+    debugPrint('Notification service initialization skipped or failed: $e');
+  }
+
+  // 3. Initialize Repositories (SQLite SSOT + Firebase)
+  final taskRepository = TaskRepository();
+  final authRepository = isFirebaseReady ? AuthRepository() : null;
+
+  // 4. Start background sync queue if Firebase is active
+  if (isFirebaseReady) {
+    try {
+      final syncQueueManager = SyncQueueManager(taskRepository: taskRepository);
+      // Auto-replicate pending SQLite tasks on app launch
+      syncQueueManager.syncPendingQueue('u-andrii');
+    } catch (e) {
+      debugPrint('SyncQueueManager startup error: $e');
+    }
+  }
+
+  runApp(ProfPracTodoApp(
+    taskRepository: taskRepository,
+    authRepository: authRepository,
+  ));
 }
 
 class ProfPracTodoApp extends StatelessWidget {
-  const ProfPracTodoApp({super.key});
+  final TaskRepository? taskRepository;
+  final AuthRepository? authRepository;
+
+  const ProfPracTodoApp({
+    super.key,
+    this.taskRepository,
+    this.authRepository,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
-        BlocProvider<ProjectCubit>(create: (_) => ProjectCubit()),
-        BlocProvider<TaskCubit>(create: (_) => TaskCubit()),
+        BlocProvider<AuthCubit>(
+          create: (_) => AuthCubit(authRepository: authRepository),
+        ),
+        BlocProvider<ProjectCubit>(
+          create: (_) => ProjectCubit(),
+        ),
+        BlocProvider<TaskCubit>(
+          create: (_) => TaskCubit(repository: taskRepository),
+        ),
       ],
       child: MaterialApp(
         title: 'To-Do Planner (Варіант №25)',

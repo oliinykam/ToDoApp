@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../../domain/mock/mock_data.dart';
 import '../../../domain/models/task_model.dart';
+import '../../../domain/repositories/i_task_repository.dart';
 
 enum TaskFilterTab { all, today, scheduled, completed, overdue }
 
@@ -154,11 +156,43 @@ class TaskState {
 
 class TaskCubit extends Cubit<TaskState> {
   static const _uuid = Uuid();
+  final ITaskRepository? _repository;
+  final String _userId;
+  StreamSubscription<List<TaskModel>>? _tasksSubscription;
 
-  TaskCubit() : super(TaskState(tasks: MockData.getInitialTasks()));
+  TaskCubit({
+    ITaskRepository? repository,
+    String userId = 'u-andrii',
+  })  : _repository = repository,
+        _userId = userId,
+        super(TaskState(tasks: MockData.getInitialTasks())) {
+    if (_repository != null) {
+      _listenToRepository();
+    }
+  }
+
+  void _listenToRepository() {
+    _tasksSubscription = _repository!.watchTasks(_userId).listen(
+      (loadedTasks) {
+        if (!isClosed && loadedTasks.isNotEmpty) {
+          emit(state.copyWith(tasks: loadedTasks));
+        }
+      },
+      onError: (_) {
+        // Keep in-memory tasks on stream error
+      },
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _tasksSubscription?.cancel();
+    return super.close();
+  }
 
   /// Optimistic toggle completion for immediate UI feedback (< 50 ms)
   void toggleTaskCompletion(String taskId) {
+    TaskModel? target;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
         final newStatus = task.isCompleted ? 'todo' : 'completed';
@@ -169,37 +203,57 @@ class TaskCubit extends Cubit<TaskState> {
             ? task.subtasks
             : task.subtasks.map((s) => s.copyWith(isCompleted: true)).toList();
 
-        return task.copyWith(
+        final updated = task.copyWith(
           status: newStatus,
           completedAt: newCompletedAt,
           clearCompletedAt: task.isCompleted,
           subtasks: updatedSubtasks,
           syncStatus: 'pending',
+          updatedAt: DateTime.now(),
         );
+        target = updated;
+        return updated;
       }
       return task;
     }).toList();
 
     emit(state.copyWith(tasks: updatedList));
+
+    final repo = _repository;
+    final targetTask = target;
+    if (targetTask != null && repo != null) {
+      repo.updateTask(targetTask);
+    }
   }
 
   /// Toggle pin
   void togglePinTask(String taskId) {
+    TaskModel? target;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
-        return task.copyWith(
+        final updated = task.copyWith(
           isPinned: !task.isPinned,
           syncStatus: 'pending',
+          updatedAt: DateTime.now(),
         );
+        target = updated;
+        return updated;
       }
       return task;
     }).toList();
 
     emit(state.copyWith(tasks: updatedList));
+
+    final repo = _repository;
+    final targetTask = target;
+    if (targetTask != null && repo != null) {
+      repo.updateTask(targetTask);
+    }
   }
 
   /// Toggle subtask completion
   void toggleSubtaskCompletion(String taskId, String subtaskId) {
+    TaskModel? target;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
         final updatedSubtasks = task.subtasks.map((sub) {
@@ -213,34 +267,53 @@ class TaskCubit extends Cubit<TaskState> {
         final allCompleted = updatedSubtasks.isNotEmpty &&
             updatedSubtasks.every((s) => s.isCompleted);
 
-        return task.copyWith(
+        final updated = task.copyWith(
           subtasks: updatedSubtasks,
           status: allCompleted ? 'completed' : (task.isCompleted ? 'in_progress' : task.status),
           completedAt: allCompleted ? DateTime.now() : (task.isCompleted ? null : task.completedAt),
           clearCompletedAt: !allCompleted && task.isCompleted,
           syncStatus: 'pending',
+          updatedAt: DateTime.now(),
         );
+        target = updated;
+        return updated;
       }
       return task;
     }).toList();
 
     emit(state.copyWith(tasks: updatedList));
+
+    final repo = _repository;
+    final targetTask = target;
+    if (targetTask != null && repo != null) {
+      repo.updateTask(targetTask);
+    }
   }
 
   /// Reschedule deadline (e.g. from swipe menu)
   void rescheduleTask(String taskId, DateTime? newDeadline) {
+    TaskModel? target;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
-        return task.copyWith(
+        final updated = task.copyWith(
           dueDate: newDeadline,
           clearDueDate: newDeadline == null,
           syncStatus: 'pending',
+          updatedAt: DateTime.now(),
         );
+        target = updated;
+        return updated;
       }
       return task;
     }).toList();
 
     emit(state.copyWith(tasks: updatedList));
+
+    final repo = _repository;
+    final targetTask = target;
+    if (targetTask != null && repo != null) {
+      repo.updateTask(targetTask);
+    }
   }
 
   /// Delete task with undo capability
@@ -255,16 +328,27 @@ class TaskCubit extends Cubit<TaskState> {
       tasks: updated,
       lastDeletedTask: target,
     ));
+
+    final repo = _repository;
+    if (repo != null) {
+      repo.deleteTask(taskId);
+    }
   }
 
   /// Undo last deletion
   void undoDelete() {
-    if (state.lastDeletedTask != null) {
-      final updated = List<TaskModel>.from(state.tasks)..add(state.lastDeletedTask!);
+    final target = state.lastDeletedTask;
+    if (target != null) {
+      final updated = List<TaskModel>.from(state.tasks)..add(target);
       emit(state.copyWith(
         tasks: updated,
         clearLastDeleted: true,
       ));
+
+      final repo = _repository;
+      if (repo != null) {
+        repo.saveTask(target);
+      }
     }
   }
 
@@ -272,23 +356,35 @@ class TaskCubit extends Cubit<TaskState> {
   void saveTask(TaskModel task) {
     final existingIndex = state.tasks.indexWhere((t) => t.id == task.id);
     List<TaskModel> updated;
+    TaskModel savedTask;
 
+    final repo = _repository;
     if (existingIndex >= 0) {
-      updated = List<TaskModel>.from(state.tasks);
-      updated[existingIndex] = task.copyWith(
+      savedTask = task.copyWith(
         updatedAt: DateTime.now(),
         syncStatus: 'pending',
       );
+      updated = List<TaskModel>.from(state.tasks);
+      updated[existingIndex] = savedTask;
+      if (repo != null) {
+        repo.updateTask(savedTask);
+      }
     } else {
-      final newTask = task.id.isEmpty
+      savedTask = task.id.isEmpty
           ? task.copyWith(
               id: _uuid.v4(),
               createdAt: DateTime.now(),
               updatedAt: DateTime.now(),
               syncStatus: 'pending',
             )
-          : task;
-      updated = List<TaskModel>.from(state.tasks)..insert(0, newTask);
+          : task.copyWith(
+              updatedAt: DateTime.now(),
+              syncStatus: 'pending',
+            );
+      updated = List<TaskModel>.from(state.tasks)..insert(0, savedTask);
+      if (repo != null) {
+        repo.saveTask(savedTask);
+      }
     }
 
     emit(state.copyWith(tasks: updated));
