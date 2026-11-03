@@ -385,7 +385,8 @@ class TaskRepository implements ITaskRepository {
   Future<void> _ensureSeeded(String userId) async {
     await _ensureUser(userId);
     final existing = await _taskDao.getActiveTasks(userId);
-    if (existing.isEmpty) {
+    final hasCoreTasks = existing.any((t) => t['task_id'] == 'task-1');
+    if (existing.isEmpty || !hasCoreTasks) {
       // Seed default projects
       for (final p in MockData.initialProjects) {
         _projectCache[p.id] = {
