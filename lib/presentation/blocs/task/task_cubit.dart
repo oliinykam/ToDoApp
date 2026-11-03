@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../domain/mock/mock_data.dart';
 import '../../../domain/models/task_model.dart';
+import '../../../domain/repositories/i_sync_notification.dart';
 import '../../../domain/repositories/i_task_repository.dart';
 
 enum TaskFilterTab { all, today, scheduled, completed, overdue }
@@ -158,13 +159,16 @@ class TaskState {
 class TaskCubit extends Cubit<TaskState> {
   static const _uuid = Uuid();
   final ITaskRepository? _repository;
+  final ISyncManager? _syncManager;
   String _userId;
   StreamSubscription<List<TaskModel>>? _tasksSubscription;
 
   TaskCubit({
     ITaskRepository? repository,
+    ISyncManager? syncManager,
     String userId = 'u-andrii',
   })  : _repository = repository,
+        _syncManager = syncManager,
         _userId = userId,
         super(TaskState(tasks: MockData.getInitialTasks())) {
     if (_repository != null) {
@@ -187,6 +191,18 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   String get userId => _userId;
+
+  void _syncWithCloudIfNeeded() {
+    if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      _syncManager!.syncPendingQueue(_userId);
+    }
+  }
+
+  Future<void> syncWithCloud() async {
+    if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      await _syncManager!.syncPendingQueue(_userId);
+    }
+  }
 
   /// Switch the active user session (e.g. on login or logout).
   /// If [migratePreviousData] is true, moves all tasks from the previous user to [newUserId] and marks pending sync.
@@ -224,6 +240,11 @@ class TaskCubit extends Cubit<TaskState> {
         emit(state.copyWith(tasks: MockData.getInitialTasks()));
       }
     }
+
+    _syncWithCloudIfNeeded();
+    if (_syncManager != null && !targetId.startsWith('guest-')) {
+      _syncManager!.subscribeToCloudUpdates(targetId);
+    }
   }
 
   void _saveToRepo(TaskModel task) {
@@ -233,6 +254,7 @@ class TaskCubit extends Cubit<TaskState> {
     } else {
       repo?.saveTask(task);
     }
+    _syncWithCloudIfNeeded();
   }
 
   void _updateInRepo(TaskModel task) {
@@ -242,6 +264,7 @@ class TaskCubit extends Cubit<TaskState> {
     } else {
       repo?.updateTask(task);
     }
+    _syncWithCloudIfNeeded();
   }
 
   void _deleteFromRepo(String taskId) {
@@ -251,6 +274,7 @@ class TaskCubit extends Cubit<TaskState> {
     } else {
       repo?.deleteTask(taskId);
     }
+    _syncWithCloudIfNeeded();
   }
 
   @override

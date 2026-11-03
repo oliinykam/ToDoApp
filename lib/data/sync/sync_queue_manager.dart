@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/models/subtask_model.dart';
 import '../../domain/models/tag_model.dart';
@@ -131,10 +132,13 @@ class SyncQueueManager implements ISyncManager {
           break;
         }
 
-        final userTasksCollection = firestore
-            .collection('users')
-            .doc(userId)
-            .collection('tasks');
+        final userDoc = firestore.collection('users').doc(userId);
+        await userDoc.set({
+          'last_sync_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, SetOptions(merge: true));
+
+        final userTasksCollection = userDoc.collection('tasks');
 
         for (final task in pendingTasks) {
           final data = _taskToFirestoreMap(task);
@@ -146,6 +150,7 @@ class SyncQueueManager implements ISyncManager {
       } catch (e) {
         attempt++;
         lastError = e.toString();
+        debugPrint('[SyncQueueManager] Attempt $attempt failed for user $userId: $e');
         if (attempt < maxAttempts) {
           // Exponential backoff: min(60s, 2^(attempt-1) seconds + jitter)
           final delaySeconds = min(60, pow(2, attempt - 1).toInt());

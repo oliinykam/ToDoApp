@@ -39,9 +39,10 @@ void main() async {
   final initialUserId = authRepository?.currentUserId ?? 'u-andrii';
 
   // 4. Start background sync queue if Firebase is active
+  SyncQueueManager? syncQueueManager;
   if (isFirebaseReady) {
     try {
-      final syncQueueManager = SyncQueueManager(taskRepository: taskRepository);
+      syncQueueManager = SyncQueueManager(taskRepository: taskRepository);
       // Auto-replicate pending SQLite tasks on app launch
       syncQueueManager.syncPendingQueue(initialUserId);
     } catch (e) {
@@ -52,6 +53,7 @@ void main() async {
   runApp(ProfPracTodoApp(
     taskRepository: taskRepository,
     authRepository: authRepository,
+    syncQueueManager: syncQueueManager,
     initialUserId: initialUserId,
   ));
 }
@@ -59,12 +61,14 @@ void main() async {
 class ProfPracTodoApp extends StatelessWidget {
   final TaskRepository? taskRepository;
   final AuthRepository? authRepository;
+  final SyncQueueManager? syncQueueManager;
   final String initialUserId;
 
   const ProfPracTodoApp({
     super.key,
     this.taskRepository,
     this.authRepository,
+    this.syncQueueManager,
     this.initialUserId = 'u-andrii',
   });
 
@@ -81,6 +85,7 @@ class ProfPracTodoApp extends StatelessWidget {
         BlocProvider<TaskCubit>(
           create: (_) => TaskCubit(
             repository: taskRepository,
+            syncManager: syncQueueManager,
             userId: initialUserId,
           ),
         ),

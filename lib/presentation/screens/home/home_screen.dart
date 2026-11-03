@@ -217,14 +217,45 @@ class _TasksDashboardView extends StatelessWidget {
             ],
           ),
           actions: [
-            SyncStatusBadge(
-              status: authState.isGuest
-                  ? (state.tasks.any((t) => t.syncStatus == 'pending')
-                      ? 'pending'
-                      : 'local')
-                  : (state.tasks.any((t) => t.syncStatus == 'pending')
-                      ? 'pending'
-                      : 'synced'),
+            GestureDetector(
+              onTap: () async {
+                HapticHelper.light();
+                if (authState.isGuest) {
+                  ScaffoldMessenger.of(context).clearSnackBars();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Для хмарної синхронізації увійдіть у свій акаунт у Профілі'),
+                      duration: Duration(seconds: 3),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).clearSnackBars();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Синхронізація з Cloud Firestore...'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                  await taskCubit.syncWithCloud();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Дані успішно синхронізовано з хмарою!'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                }
+              },
+              child: SyncStatusBadge(
+                status: authState.isGuest
+                    ? (state.tasks.any((t) => t.syncStatus == 'pending')
+                        ? 'pending'
+                        : 'local')
+                    : (state.tasks.any((t) => t.syncStatus == 'pending')
+                        ? 'pending'
+                        : 'synced'),
+              ),
             ),
             const SizedBox(width: 2),
             IconButton(
