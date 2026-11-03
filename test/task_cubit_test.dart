@@ -93,5 +93,27 @@ void main() {
       expect(cubit.state.tasks.length, initialCount + 1);
       expect(cubit.state.tasks.first.title, 'Нова тестова задача');
     });
+
+    test('unassignProjectFromTasks clears project reference from matching tasks', () {
+      final taskWithProject = cubit.state.tasks.firstWhere((t) => t.projectId != null);
+      final targetProjectId = taskWithProject.projectId!;
+
+      cubit.setProjectFilter(targetProjectId);
+      expect(cubit.state.selectedProjectId, targetProjectId);
+
+      cubit.unassignProjectFromTasks(targetProjectId);
+
+      expect(cubit.state.selectedProjectId, isNull);
+      expect(cubit.state.tasks.any((t) => t.projectId == targetProjectId), false);
+    });
+
+    test('unassignAllProjectsFromTasks clears all project references from tasks', () {
+      expect(cubit.state.tasks.any((t) => t.projectId != null), true);
+
+      cubit.unassignAllProjectsFromTasks();
+
+      expect(cubit.state.selectedProjectId, isNull);
+      expect(cubit.state.tasks.every((t) => t.projectId == null), true);
+    });
   });
 }

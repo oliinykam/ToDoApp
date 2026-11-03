@@ -75,4 +75,11 @@ class ProjectCubit extends Cubit<ProjectState> {
       clearSelection: state.selectedProjectId == projectId,
     ));
   }
+
+  void deleteAllProjects() {
+    emit(state.copyWith(
+      projects: const [],
+      clearSelection: true,
+    ));
+  }
 }

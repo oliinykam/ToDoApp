@@ -471,4 +471,50 @@ class TaskCubit extends Cubit<TaskState> {
       emit(state.copyWith(selectedProjectId: projectId));
     }
   }
+
+  /// Unassigns a deleted project from tasks that belonged to it
+  void unassignProjectFromTasks(String projectId) {
+    if (state.selectedProjectId == projectId) {
+      setProjectFilter(null);
+    }
+    final affected = state.tasks.where((t) => t.projectId == projectId).toList();
+    if (affected.isEmpty) return;
+
+    final updatedList = state.tasks.map((task) {
+      if (task.projectId == projectId) {
+        final updated = task.copyWith(
+          clearProject: true,
+          syncStatus: 'pending',
+          updatedAt: DateTime.now(),
+        );
+        _updateInRepo(updated);
+        return updated;
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
+
+  /// Unassigns all projects from tasks when all projects are deleted
+  void unassignAllProjectsFromTasks() {
+    setProjectFilter(null);
+    final affected = state.tasks.where((t) => t.projectId != null).toList();
+    if (affected.isEmpty) return;
+
+    final updatedList = state.tasks.map((task) {
+      if (task.projectId != null) {
+        final updated = task.copyWith(
+          clearProject: true,
+          syncStatus: 'pending',
+          updatedAt: DateTime.now(),
+        );
+        _updateInRepo(updated);
+        return updated;
+      }
+      return task;
+    }).toList();
+
+    emit(state.copyWith(tasks: updatedList));
+  }
 }

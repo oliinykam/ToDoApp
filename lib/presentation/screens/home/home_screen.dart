@@ -55,7 +55,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 setState(() => _currentNavIndex = 1);
               },
             ),
-            const ProjectsScreen(),
+            ProjectsScreen(
+              onNavigateToTasks: () {
+                HapticHelper.selection();
+                setState(() => _currentNavIndex = 0);
+              },
+            ),
             const ProfileScreen(),
           ],
         ),

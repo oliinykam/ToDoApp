@@ -16,15 +16,27 @@ import '../../widgets/common/custom_text_field.dart';
 
 class TaskEditorSheet extends StatefulWidget {
   final TaskModel? initialTask;
+  final String? initialProjectId;
 
-  const TaskEditorSheet({super.key, this.initialTask});
+  const TaskEditorSheet({
+    super.key,
+    this.initialTask,
+    this.initialProjectId,
+  });
 
-  static Future<void> show(BuildContext context, {TaskModel? task}) {
+  static Future<void> show(
+    BuildContext context, {
+    TaskModel? task,
+    String? initialProjectId,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => TaskEditorSheet(initialTask: task),
+      builder: (context) => TaskEditorSheet(
+        initialTask: task,
+        initialProjectId: initialProjectId,
+      ),
     );
   }
 
@@ -56,7 +68,7 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
     _newSubtaskController = TextEditingController();
 
     _priority = t?.priority ?? 'medium';
-    _selectedProjectId = t?.projectId;
+    _selectedProjectId = t?.projectId ?? widget.initialProjectId;
     _dueDate = t?.dueDate;
     _isPinned = t?.isPinned ?? false;
     _reminderInterval = t?.reminderInterval ?? '1_hour_before';
