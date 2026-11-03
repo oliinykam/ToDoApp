@@ -1,4 +1,5 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 import '../database/local_database.dart';
 import '../database/db_extensions.dart';
 
@@ -62,6 +63,52 @@ class TaskDao {
   Future<void> deleteAllTasksForUser(String userId) async {
     final db = await _database;
     await db.delete('tasks', where: 'user_id = ?', whereArgs: [userId]);
+  }
+
+  /// Migrates tasks from [fromUserId] to [toUserId].
+  /// Colliding task IDs are reassigned to fresh UUIDs to prevent data loss.
+  Future<void> reassignTasksUser({
+    required String fromUserId,
+    required String toUserId,
+  }) async {
+    final db = await _database;
+    final now = DateTime.now().toUtcIso();
+
+    // 1. Resolve task_id collisions between fromUserId and toUserId
+    final collidingTasks = await db.rawQuery('''
+      SELECT t1.task_id FROM tasks t1
+      JOIN tasks t2 ON t1.task_id = t2.task_id
+      WHERE t1.user_id = ? AND t2.user_id = ?
+    ''', [fromUserId, toUserId]);
+
+    const uuid = Uuid();
+    for (final row in collidingTasks) {
+      final oldId = row['task_id'] as String;
+      final newId = uuid.v4();
+      await db.rawUpdate(
+        'UPDATE tasks SET task_id = ? WHERE task_id = ? AND user_id = ?',
+        [newId, oldId, fromUserId],
+      );
+      await db.rawUpdate(
+        'UPDATE subtasks SET task_id = ? WHERE task_id = ?',
+        [newId, oldId],
+      );
+      await db.rawUpdate(
+        'UPDATE reminders SET task_id = ? WHERE task_id = ?',
+        [newId, oldId],
+      );
+      await db.rawUpdate(
+        'UPDATE task_tags SET task_id = ? WHERE task_id = ?',
+        [newId, oldId],
+      );
+    }
+
+    // 2. Safely migrate all tasks and mark pending cloud sync
+    await db.rawUpdate('''
+      UPDATE tasks 
+      SET user_id = ?, sync_status = 'pending', updated_at = ?
+      WHERE user_id = ?
+    ''', [toUserId, now, fromUserId]);
   }
 
   // ─── Read ─────────────────────────────────────────────────────────────────

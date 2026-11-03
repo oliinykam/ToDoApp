@@ -267,6 +267,20 @@ class TaskRepository implements ITaskRepository {
     _notifySubscribers(userId);
   }
 
+  @override
+  Future<void> migrateUserData({
+    required String fromUserId,
+    required String toUserId,
+  }) async {
+    if (fromUserId == toUserId) return;
+    await _ensureUser(toUserId);
+    await _projectDao.reassignProjectsUser(fromUserId: fromUserId, toUserId: toUserId);
+    await _tagDao.reassignTagsUser(fromUserId: fromUserId, toUserId: toUserId);
+    await _taskDao.reassignTasksUser(fromUserId: fromUserId, toUserId: toUserId);
+    _projectCache.clear();
+    _notifySubscribers(toUserId);
+  }
+
   // ─── Hydration & Helpers ──────────────────────────────────────────────────
 
   Future<List<TaskModel>> _hydrateAll(List<Map<String, dynamic>> rows) {

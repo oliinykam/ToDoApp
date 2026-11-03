@@ -37,6 +37,20 @@ class ProjectDao {
         where: 'project_id = ?', whereArgs: [projectId]);
   }
 
+  /// Migrates user projects to [toUserId]. Duplicate project IDs are preserved for toUserId.
+  Future<void> reassignProjectsUser({
+    required String fromUserId,
+    required String toUserId,
+  }) async {
+    final db = await _database;
+    await db.rawUpdate('''
+      UPDATE OR IGNORE projects 
+      SET user_id = ? 
+      WHERE user_id = ?
+    ''', [toUserId, fromUserId]);
+    await db.delete('projects', where: 'user_id = ?', whereArgs: [fromUserId]);
+  }
+
   Future<List<ProjectRow>> getProjectsForUser(String userId) async {
     final db = await _database;
     return db.query('projects',
@@ -73,6 +87,20 @@ class TagDao {
     final db = await _database;
     // task_tags rows cascade-deleted automatically.
     await db.delete('tags', where: 'tag_id = ?', whereArgs: [tagId]);
+  }
+
+  /// Migrates user tags to [toUserId].
+  Future<void> reassignTagsUser({
+    required String fromUserId,
+    required String toUserId,
+  }) async {
+    final db = await _database;
+    await db.rawUpdate('''
+      UPDATE OR IGNORE tags 
+      SET user_id = ? 
+      WHERE user_id = ?
+    ''', [toUserId, fromUserId]);
+    await db.delete('tags', where: 'user_id = ?', whereArgs: [fromUserId]);
   }
 
   Future<List<TagRow>> getTagsForUser(String userId) async {

@@ -53,6 +53,12 @@ class FakeTaskRepository implements ITaskRepository {
   Future<void> clearUserData(String userId) async {
     storage.clear();
   }
+
+  @override
+  Future<void> migrateUserData({
+    required String fromUserId,
+    required String toUserId,
+  }) async {}
 }
 
 class FakeNotificationService implements INotificationService {

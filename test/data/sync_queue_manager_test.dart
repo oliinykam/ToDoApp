@@ -36,6 +36,12 @@ class MockTaskRepository implements ITaskRepository {
   Future<void> clearUserData(String userId) async {
     pendingTasks.clear();
   }
+
+  @override
+  Future<void> migrateUserData({
+    required String fromUserId,
+    required String toUserId,
+  }) async {}
 }
 
 void main() {

@@ -31,4 +31,10 @@ abstract class ITaskRepository {
 
   /// Purges all local tasks for [userId] (used upon logout or account deletion).
   Future<void> clearUserData(String userId);
+
+  /// Migrates all tasks, projects, and tags from [fromUserId] to [toUserId].
+  Future<void> migrateUserData({
+    required String fromUserId,
+    required String toUserId,
+  });
 }
