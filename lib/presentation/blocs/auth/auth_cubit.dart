@@ -50,6 +50,27 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  static String _resolveDisplayName(IAuthRepository? repo, String uid, bool isGuest) {
+    if (isGuest) return 'Гість';
+    final name = repo?.currentUserDisplayName;
+    if (name != null && name.trim().isNotEmpty) return name.trim();
+    final email = repo?.currentUserEmail;
+    if (email != null && email.contains('@')) {
+      final local = email.split('@').first;
+      if (local.isNotEmpty) {
+        return local[0].toUpperCase() + local.substring(1);
+      }
+    }
+    return uid == 'u-andrii' ? 'Андрій Олійник' : 'Користувач';
+  }
+
+  static String? _resolveEmail(IAuthRepository? repo, String uid, bool isGuest) {
+    if (isGuest) return null;
+    final email = repo?.currentUserEmail;
+    if (email != null && email.isNotEmpty) return email;
+    return uid == 'u-andrii' ? 'andrii.oliinyk.23@pnu.edu.ua' : null;
+  }
+
   static AuthState _computeInitialState(IAuthRepository? repo) {
     if (repo == null) {
       return AuthState(
@@ -64,10 +85,8 @@ class AuthCubit extends Cubit<AuthState> {
         status: isGuest ? AuthStatus.guest : AuthStatus.authenticated,
         user: UserModel(
           id: uid,
-          fullName: isGuest
-              ? 'Гість'
-              : (uid == 'u-andrii' ? 'Андрій Олійник' : 'Користувач'),
-          email: isGuest ? null : '$uid@todo.app',
+          fullName: _resolveDisplayName(repo, uid, isGuest),
+          email: _resolveEmail(repo, uid, isGuest),
           isAnonymous: isGuest,
         ),
       );
@@ -90,16 +109,19 @@ class AuthCubit extends Cubit<AuthState> {
           ));
         }
       } else {
-        if (state.user?.id != userId) {
-          final isGuest = repo.isGuest;
+        final isGuest = repo.isGuest;
+        final resolvedName = _resolveDisplayName(repo, userId, isGuest);
+        final resolvedEmail = _resolveEmail(repo, userId, isGuest);
+
+        if (state.user?.id != userId ||
+            state.user?.email != resolvedEmail ||
+            state.user?.fullName != resolvedName) {
           emit(AuthState(
             status: isGuest ? AuthStatus.guest : AuthStatus.authenticated,
             user: UserModel(
               id: userId,
-              fullName: isGuest
-                  ? 'Гість'
-                  : (userId == 'u-andrii' ? 'Андрій Олійник' : 'Користувач'),
-              email: isGuest ? null : '$userId@todo.app',
+              fullName: resolvedName,
+              email: resolvedEmail,
               isAnonymous: isGuest,
             ),
           ));
@@ -153,6 +175,18 @@ class AuthCubit extends Cubit<AuthState> {
     if (repo != null) {
       try {
         await repo.signIn(email: email, password: password);
+        final local = email.split('@').first;
+        final name = repo.currentUserDisplayName ??
+            (local.isNotEmpty ? local[0].toUpperCase() + local.substring(1) : 'Користувач');
+        emit(state.copyWith(
+          status: AuthStatus.authenticated,
+          user: UserModel(
+            id: repo.currentUserId ?? state.user?.id ?? 'u-1',
+            fullName: name,
+            email: email,
+            isAnonymous: false,
+          ),
+        ));
       } catch (e) {
         // If user account is not registered yet in this fresh Firebase project, auto-register
         try {
@@ -161,6 +195,17 @@ class AuthCubit extends Cubit<AuthState> {
             password: password,
             fullName: email.split('@').first,
           );
+          final local = email.split('@').first;
+          final name = (local.isNotEmpty ? local[0].toUpperCase() + local.substring(1) : 'Користувач');
+          emit(state.copyWith(
+            status: AuthStatus.authenticated,
+            user: UserModel(
+              id: repo.currentUserId ?? state.user?.id ?? 'u-1',
+              fullName: name,
+              email: email,
+              isAnonymous: false,
+            ),
+          ));
           return;
         } catch (_) {}
         emit(state.copyWith(errorMessage: e.toString()));
@@ -201,7 +246,20 @@ class AuthCubit extends Cubit<AuthState> {
           password: password,
           fullName: fullName,
         );
-        emit(state.copyWith(isLoading: false));
+        final local = email.split('@').first;
+        final name = (fullName != null && fullName.isNotEmpty)
+            ? fullName
+            : (local.isNotEmpty ? local[0].toUpperCase() + local.substring(1) : 'Користувач');
+        emit(state.copyWith(
+          isLoading: false,
+          status: AuthStatus.authenticated,
+          user: UserModel(
+            id: repo.currentUserId ?? state.user?.id ?? 'u-1',
+            fullName: name,
+            email: email,
+            isAnonymous: false,
+          ),
+        ));
       } catch (e) {
         emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
       }

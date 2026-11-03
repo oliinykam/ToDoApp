@@ -9,6 +9,12 @@ abstract class IAuthRepository {
   /// Whether the current session is an anonymous guest session.
   bool get isGuest;
 
+  /// Current user email from Firebase Auth (if available).
+  String? get currentUserEmail;
+
+  /// Current user display name from Firebase Auth (if available).
+  String? get currentUserDisplayName;
+
   /// Stream of auth state changes (emits userId or null on sign-out).
   Stream<String?> get authStateChanges;
 

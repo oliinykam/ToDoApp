@@ -13,6 +13,20 @@ import '../../widgets/common/custom_button.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  String _getInitials(String? fullName, String? email) {
+    if (fullName != null && fullName.trim().isNotEmpty && fullName != 'Користувач') {
+      final parts = fullName.trim().split(RegExp(r'\s+'));
+      if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+      return parts[0][0].toUpperCase();
+    }
+    if (email != null && email.isNotEmpty) {
+      return email[0].toUpperCase();
+    }
+    return 'U';
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthCubit>().state;
@@ -38,11 +52,10 @@ class ProfileScreen extends StatelessWidget {
                       radius: 30,
                       backgroundColor: AppColors.primaryContainer,
                       child: Text(
-                        (user?.fullName.isNotEmpty == true
-                            ? user!.fullName.substring(0, 1).toUpperCase()
-                            : 'U'),
+                        _getInitials(user?.fullName, user?.email),
                         style: AppTypography.displayLarge.copyWith(
-                          fontSize: 24,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
@@ -53,30 +66,48 @@ class ProfileScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.fullName ?? 'Користувач',
-                            style: AppTypography.titleLarge,
+                            user?.fullName ?? (user?.email?.split('@').first ?? 'Користувач'),
+                            style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             user?.email ?? 'Гостьовий сеанс (Local-First)',
-                            style: AppTypography.bodySmall,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: !authState.isAuthenticated
                                   ? AppColors.priorityMediumBg
                                   : AppColors.completedBg,
                               borderRadius: AppDimensions.roundedFull,
                             ),
-                            child: Text(
-                              !authState.isAuthenticated ? 'Офлайн гість' : 'Авторизований',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: !authState.isAuthenticated
-                                    ? AppColors.priorityMedium
-                                    : AppColors.completed,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  !authState.isAuthenticated
+                                      ? Icons.cloud_off_rounded
+                                      : Icons.cloud_done_rounded,
+                                  size: 13,
+                                  color: !authState.isAuthenticated
+                                      ? AppColors.priorityMedium
+                                      : AppColors.completed,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  !authState.isAuthenticated ? 'Офлайн сеанс' : 'Хмарний акаунт',
+                                  style: AppTypography.labelSmall.copyWith(
+                                    color: !authState.isAuthenticated
+                                        ? AppColors.priorityMedium
+                                        : AppColors.completed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

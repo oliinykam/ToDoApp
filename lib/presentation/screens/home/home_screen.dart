@@ -124,6 +124,20 @@ class _TasksDashboardView extends StatelessWidget {
 
   const _TasksDashboardView({this.onNavigateToProjects});
 
+  static String _getInitials(String? fullName, String? email) {
+    if (fullName != null && fullName.trim().isNotEmpty && fullName != 'Користувач') {
+      final parts = fullName.trim().split(RegExp(r'\s+'));
+      if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+      return parts[0][0].toUpperCase();
+    }
+    if (email != null && email.isNotEmpty) {
+      return email[0].toUpperCase();
+    }
+    return 'U';
+  }
+
   void _handleDelete(BuildContext context, TaskModel task) {
     final taskCubit = context.read<TaskCubit>();
     taskCubit.deleteTask(task.id);
@@ -183,9 +197,7 @@ class _TasksDashboardView extends StatelessWidget {
                   radius: 19,
                   backgroundColor: AppColors.primaryContainer,
                   child: Text(
-                    (authState.user?.fullName.isNotEmpty == true
-                        ? authState.user!.fullName.substring(0, 1).toUpperCase()
-                        : 'U'),
+                    _getInitials(authState.user?.fullName, authState.user?.email),
                     style: AppTypography.titleMedium.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,

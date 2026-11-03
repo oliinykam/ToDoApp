@@ -57,6 +57,12 @@ class AuthRepository implements IAuthRepository {
   bool get isGuest => _safeAuth?.currentUser?.isAnonymous ?? false;
 
   @override
+  String? get currentUserEmail => _safeAuth?.currentUser?.email;
+
+  @override
+  String? get currentUserDisplayName => _safeAuth?.currentUser?.displayName;
+
+  @override
   Stream<String?> get authStateChanges {
     final auth = _safeAuth;
     if (auth == null) {
