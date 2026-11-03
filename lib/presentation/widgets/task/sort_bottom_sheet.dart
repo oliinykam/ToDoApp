@@ -65,6 +65,15 @@ class SortBottomSheet extends StatelessWidget {
                 Navigator.of(context).pop();
               },
             ),
+            _SortOptionTile(
+              title: 'Розумне сортування (Smart Sort)',
+              icon: Icons.auto_awesome_rounded,
+              selected: currentSort == TaskSortOption.smart,
+              onTap: () {
+                context.read<TaskCubit>().setSortOption(TaskSortOption.smart);
+                Navigator.of(context).pop();
+              },
+            ),
             const SizedBox(height: AppDimensions.lg),
           ],
         ),

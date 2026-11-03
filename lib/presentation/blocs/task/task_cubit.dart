@@ -6,10 +6,33 @@ import '../../../domain/mock/mock_data.dart';
 import '../../../domain/models/task_model.dart';
 import '../../../domain/repositories/i_sync_notification.dart';
 import '../../../domain/repositories/i_task_repository.dart';
+import '../../../domain/strategies/task_sort_strategy.dart';
 
 enum TaskFilterTab { all, today, scheduled, completed, overdue }
 
-enum TaskSortOption { byDeadline, byPriority, alphabetical, newestFirst }
+/// Варіанти сортування, пов'язані з відповідними реалізаціями патерна Strategy.
+enum TaskSortOption {
+  byDeadline,
+  byPriority,
+  alphabetical,
+  newestFirst,
+  smart;
+
+  TaskSortStrategy get strategy {
+    switch (this) {
+      case TaskSortOption.byDeadline:
+        return const DeadlineSortStrategy();
+      case TaskSortOption.byPriority:
+        return const PrioritySortStrategy();
+      case TaskSortOption.alphabetical:
+        return const AlphabeticalSortStrategy();
+      case TaskSortOption.newestFirst:
+        return const NewestFirstSortStrategy();
+      case TaskSortOption.smart:
+        return const SmartTaskSortStrategy();
+    }
+  }
+}
 
 class TaskState {
   final List<TaskModel> tasks;
@@ -88,42 +111,21 @@ class TaskState {
       }
     }).toList();
 
-    // Sorting
-    list.sort((a, b) {
-      // 1. Uncompleted tasks always go to the top (except in completed tab)
-      if (activeTab != TaskFilterTab.completed) {
-        if (!a.isCompleted && b.isCompleted) return -1;
-        if (a.isCompleted && !b.isCompleted) return 1;
-      }
+    // Sorting (GoF Strategy Pattern)
+    if (activeTab != TaskFilterTab.completed) {
+      final uncompleted = list.where((t) => !t.isCompleted).toList();
+      final completed = list.where((t) => t.isCompleted).toList();
 
-      // 2. Always put pinned items first (if not viewing completed)
-      if (activeTab != TaskFilterTab.completed) {
-        if (a.isPinned && !b.isPinned) return -1;
-        if (!a.isPinned && b.isPinned) return 1;
-      }
+      // Delegate sorting algorithm to the chosen TaskSortStrategy
+      final sortedUncompleted = sortBy.strategy.sort(uncompleted);
+      final pinned = sortedUncompleted.where((t) => t.isPinned).toList();
+      final nonPinned = sortedUncompleted.where((t) => !t.isPinned).toList();
 
-      switch (sortBy) {
-        case TaskSortOption.byDeadline:
-          if (a.dueDate == null && b.dueDate == null) return 0;
-          if (a.dueDate == null) return 1;
-          if (b.dueDate == null) return -1;
-          return a.dueDate!.compareTo(b.dueDate!);
-
-        case TaskSortOption.byPriority:
-          final pMap = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3};
-          final pA = pMap[a.priority] ?? 4;
-          final pB = pMap[b.priority] ?? 4;
-          return pA.compareTo(pB);
-
-        case TaskSortOption.alphabetical:
-          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-
-        case TaskSortOption.newestFirst:
-          return b.createdAt.compareTo(a.createdAt);
-      }
-    });
-
-    return list;
+      final sortedCompleted = sortBy.strategy.sort(completed);
+      return [...pinned, ...nonPinned, ...sortedCompleted];
+    } else {
+      return sortBy.strategy.sort(list);
+    }
   }
 
   TaskState copyWith({
