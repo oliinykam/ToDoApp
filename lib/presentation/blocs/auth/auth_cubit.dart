@@ -44,13 +44,38 @@ class AuthCubit extends Cubit<AuthState> {
 
   AuthCubit({IAuthRepository? authRepository})
       : _authRepository = authRepository,
-        super(AuthState(
-          status: AuthStatus.authenticated,
-          user: MockData.defaultUser,
-        )) {
+        super(_computeInitialState(authRepository)) {
     if (_authRepository != null) {
       _listenAuthChanges();
     }
+  }
+
+  static AuthState _computeInitialState(IAuthRepository? repo) {
+    if (repo == null) {
+      return AuthState(
+        status: AuthStatus.authenticated,
+        user: MockData.defaultUser,
+      );
+    }
+    final uid = repo.currentUserId;
+    if (uid != null) {
+      final isGuest = repo.isGuest;
+      return AuthState(
+        status: isGuest ? AuthStatus.guest : AuthStatus.authenticated,
+        user: UserModel(
+          id: uid,
+          fullName: isGuest
+              ? 'Гість'
+              : (uid == 'u-andrii' ? 'Андрій Олійник' : 'Користувач'),
+          email: isGuest ? null : '$uid@todo.app',
+          isAnonymous: isGuest,
+        ),
+      );
+    }
+    return const AuthState(
+      status: AuthStatus.unauthenticated,
+      user: null,
+    );
   }
 
   void _listenAuthChanges() {
@@ -58,21 +83,27 @@ class AuthCubit extends Cubit<AuthState> {
     if (repo == null) return;
     _authSubscription = repo.authStateChanges.listen((userId) {
       if (userId == null) {
-        emit(const AuthState(
-          status: AuthStatus.unauthenticated,
-          user: null,
-        ));
+        if (state.status != AuthStatus.unauthenticated || state.user != null) {
+          emit(const AuthState(
+            status: AuthStatus.unauthenticated,
+            user: null,
+          ));
+        }
       } else {
-        final isGuest = repo.isGuest;
-        emit(AuthState(
-          status: isGuest ? AuthStatus.guest : AuthStatus.authenticated,
-          user: UserModel(
-            id: userId,
-            fullName: isGuest ? 'Гість' : (userId == 'u-andrii' ? 'Андрій Олійник' : 'Користувач'),
-            email: isGuest ? null : '$userId@todo.app',
-            isAnonymous: isGuest,
-          ),
-        ));
+        if (state.user?.id != userId) {
+          final isGuest = repo.isGuest;
+          emit(AuthState(
+            status: isGuest ? AuthStatus.guest : AuthStatus.authenticated,
+            user: UserModel(
+              id: userId,
+              fullName: isGuest
+                  ? 'Гість'
+                  : (userId == 'u-andrii' ? 'Андрій Олійник' : 'Користувач'),
+              email: isGuest ? null : '$userId@todo.app',
+              isAnonymous: isGuest,
+            ),
+          ));
+        }
       }
     });
   }

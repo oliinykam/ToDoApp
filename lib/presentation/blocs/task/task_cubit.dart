@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
+import '../../../data/repositories/task_repository.dart';
 import '../../../domain/mock/mock_data.dart';
 import '../../../domain/models/task_model.dart';
 import '../../../domain/repositories/i_task_repository.dart';
@@ -195,11 +196,12 @@ class TaskCubit extends Cubit<TaskState> {
     _tasksSubscription?.cancel();
     _userId = targetId;
 
-    if (clearPreviousData && _repository != null) {
-      await _repository.clearUserData(oldUserId);
+    if (clearPreviousData) {
+      if (_repository != null) {
+        await _repository.clearUserData(oldUserId);
+      }
+      emit(state.copyWith(tasks: []));
     }
-
-    emit(state.copyWith(tasks: []));
 
     if (_repository != null) {
       _listenToRepository();
@@ -209,6 +211,33 @@ class TaskCubit extends Cubit<TaskState> {
       } else {
         emit(state.copyWith(tasks: MockData.getInitialTasks()));
       }
+    }
+  }
+
+  void _saveToRepo(TaskModel task) {
+    final repo = _repository;
+    if (repo is TaskRepository) {
+      repo.saveTask(task, userId: _userId);
+    } else {
+      repo?.saveTask(task);
+    }
+  }
+
+  void _updateInRepo(TaskModel task) {
+    final repo = _repository;
+    if (repo is TaskRepository) {
+      repo.updateTask(task, userId: _userId);
+    } else {
+      repo?.updateTask(task);
+    }
+  }
+
+  void _deleteFromRepo(String taskId) {
+    final repo = _repository;
+    if (repo is TaskRepository) {
+      repo.deleteTask(taskId, userId: _userId);
+    } else {
+      repo?.deleteTask(taskId);
     }
   }
 
@@ -247,10 +276,9 @@ class TaskCubit extends Cubit<TaskState> {
 
     emit(state.copyWith(tasks: updatedList));
 
-    final repo = _repository;
     final targetTask = target;
-    if (targetTask != null && repo != null) {
-      repo.updateTask(targetTask);
+    if (targetTask != null) {
+      _updateInRepo(targetTask);
     }
   }
 
@@ -272,10 +300,9 @@ class TaskCubit extends Cubit<TaskState> {
 
     emit(state.copyWith(tasks: updatedList));
 
-    final repo = _repository;
     final targetTask = target;
-    if (targetTask != null && repo != null) {
-      repo.updateTask(targetTask);
+    if (targetTask != null) {
+      _updateInRepo(targetTask);
     }
   }
 
@@ -311,10 +338,9 @@ class TaskCubit extends Cubit<TaskState> {
 
     emit(state.copyWith(tasks: updatedList));
 
-    final repo = _repository;
     final targetTask = target;
-    if (targetTask != null && repo != null) {
-      repo.updateTask(targetTask);
+    if (targetTask != null) {
+      _updateInRepo(targetTask);
     }
   }
 
@@ -337,10 +363,9 @@ class TaskCubit extends Cubit<TaskState> {
 
     emit(state.copyWith(tasks: updatedList));
 
-    final repo = _repository;
     final targetTask = target;
-    if (targetTask != null && repo != null) {
-      repo.updateTask(targetTask);
+    if (targetTask != null) {
+      _updateInRepo(targetTask);
     }
   }
 
@@ -357,10 +382,7 @@ class TaskCubit extends Cubit<TaskState> {
       lastDeletedTask: target,
     ));
 
-    final repo = _repository;
-    if (repo != null) {
-      repo.deleteTask(taskId);
-    }
+    _deleteFromRepo(taskId);
   }
 
   /// Undo last deletion
@@ -373,10 +395,7 @@ class TaskCubit extends Cubit<TaskState> {
         clearLastDeleted: true,
       ));
 
-      final repo = _repository;
-      if (repo != null) {
-        repo.saveTask(target);
-      }
+      _saveToRepo(target);
     }
   }
 
@@ -386,7 +405,6 @@ class TaskCubit extends Cubit<TaskState> {
     List<TaskModel> updated;
     TaskModel savedTask;
 
-    final repo = _repository;
     if (existingIndex >= 0) {
       savedTask = task.copyWith(
         updatedAt: DateTime.now(),
@@ -394,9 +412,7 @@ class TaskCubit extends Cubit<TaskState> {
       );
       updated = List<TaskModel>.from(state.tasks);
       updated[existingIndex] = savedTask;
-      if (repo != null) {
-        repo.updateTask(savedTask);
-      }
+      _updateInRepo(savedTask);
     } else {
       savedTask = task.id.isEmpty
           ? task.copyWith(
@@ -410,9 +426,7 @@ class TaskCubit extends Cubit<TaskState> {
               syncStatus: 'pending',
             );
       updated = List<TaskModel>.from(state.tasks)..insert(0, savedTask);
-      if (repo != null) {
-        repo.saveTask(savedTask);
-      }
+      _saveToRepo(savedTask);
     }
 
     emit(state.copyWith(tasks: updated));

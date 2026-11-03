@@ -33,6 +33,8 @@ class TaskRepository implements ITaskRepository {
       StreamController<List<TaskModel>>.broadcast();
 
   final Map<String, String> _lastUserIds = {};
+  final Set<String> _ensuredUsers = {};
+  final Map<String, Map<String, String?>> _projectCache = {};
   static const _uuid = Uuid();
 
   TaskRepository({
@@ -97,11 +99,19 @@ class TaskRepository implements ITaskRepository {
   // ─── Write ────────────────────────────────────────────────────────────────
 
   @override
-  Future<void> saveTask(TaskModel task, {String userId = 'u1'}) async {
+  Future<void> saveTask(
+    TaskModel task, {
+    String userId = 'u1',
+    bool notify = true,
+  }) async {
     await _ensureUser(userId);
 
     // 1. Ensure project exists if assigned
     if (task.projectId != null) {
+      _projectCache[task.projectId!] = {
+        'name': task.projectName,
+        'color': task.projectColorHex,
+      };
       await _projectDao.insertProject({
         'project_id': task.projectId!,
         'user_id': userId,
@@ -167,7 +177,9 @@ class TaskRepository implements ITaskRepository {
       }
     }
 
-    _notifySubscribers(userId);
+    if (notify) {
+      _notifySubscribers(userId);
+    }
   }
 
   @override
@@ -257,12 +269,8 @@ class TaskRepository implements ITaskRepository {
 
   // ─── Hydration & Helpers ──────────────────────────────────────────────────
 
-  Future<List<TaskModel>> _hydrateAll(List<Map<String, dynamic>> rows) async {
-    final tasks = <TaskModel>[];
-    for (final row in rows) {
-      tasks.add(await _hydrateTask(row));
-    }
-    return tasks;
+  Future<List<TaskModel>> _hydrateAll(List<Map<String, dynamic>> rows) {
+    return Future.wait(rows.map((row) => _hydrateTask(row)));
   }
 
   Future<TaskModel> _hydrateTask(Map<String, dynamic> row) async {
@@ -290,15 +298,25 @@ class TaskRepository implements ITaskRepository {
       );
     }).toList();
 
-    // Project
+    // Project (with in-memory cache)
     String? projectName;
     String? projectColor;
     final projectId = row['project_id'] as String?;
     if (projectId != null) {
-      final proj = await _projectDao.getProjectById(projectId);
-      if (proj != null) {
-        projectName = proj['name'] as String?;
-        projectColor = proj['color_hex'] as String?;
+      if (_projectCache.containsKey(projectId)) {
+        final cached = _projectCache[projectId]!;
+        projectName = cached['name'];
+        projectColor = cached['color'];
+      } else {
+        final proj = await _projectDao.getProjectById(projectId);
+        if (proj != null) {
+          projectName = proj['name'] as String?;
+          projectColor = proj['color_hex'] as String?;
+          _projectCache[projectId] = {
+            'name': projectName,
+            'color': projectColor,
+          };
+        }
       }
     }
 
@@ -355,11 +373,13 @@ class TaskRepository implements ITaskRepository {
   }
 
   Future<void> _ensureUser(String userId) async {
+    if (_ensuredUsers.contains(userId)) return;
     await _userDao.ensureUserExists(
       userId: userId,
       email: '$userId@todo.app',
       fullName: 'Користувач',
     );
+    _ensuredUsers.add(userId);
   }
 
   Future<void> _ensureSeeded(String userId) async {
@@ -368,6 +388,10 @@ class TaskRepository implements ITaskRepository {
     if (existing.isEmpty) {
       // Seed default projects
       for (final p in MockData.initialProjects) {
+        _projectCache[p.id] = {
+          'name': p.name,
+          'color': p.colorHex,
+        };
         await _projectDao.insertProject({
           'project_id': p.id,
           'user_id': userId,
@@ -378,10 +402,10 @@ class TaskRepository implements ITaskRepository {
         });
       }
 
-      // Seed initial tasks
+      // Seed initial tasks without intermediate stream notifications
       final initialTasks = MockData.getInitialTasks();
       for (final t in initialTasks) {
-        await saveTask(t, userId: userId);
+        await saveTask(t, userId: userId, notify: false);
       }
     }
   }

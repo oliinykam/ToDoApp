@@ -36,13 +36,14 @@ void main() async {
   // 3. Initialize Repositories (SQLite SSOT + Firebase)
   final taskRepository = TaskRepository();
   final authRepository = isFirebaseReady ? AuthRepository() : null;
+  final initialUserId = authRepository?.currentUserId ?? 'u-andrii';
 
   // 4. Start background sync queue if Firebase is active
   if (isFirebaseReady) {
     try {
       final syncQueueManager = SyncQueueManager(taskRepository: taskRepository);
       // Auto-replicate pending SQLite tasks on app launch
-      syncQueueManager.syncPendingQueue('u-andrii');
+      syncQueueManager.syncPendingQueue(initialUserId);
     } catch (e) {
       debugPrint('SyncQueueManager startup error: $e');
     }
@@ -51,17 +52,20 @@ void main() async {
   runApp(ProfPracTodoApp(
     taskRepository: taskRepository,
     authRepository: authRepository,
+    initialUserId: initialUserId,
   ));
 }
 
 class ProfPracTodoApp extends StatelessWidget {
   final TaskRepository? taskRepository;
   final AuthRepository? authRepository;
+  final String initialUserId;
 
   const ProfPracTodoApp({
     super.key,
     this.taskRepository,
     this.authRepository,
+    this.initialUserId = 'u-andrii',
   });
 
   @override
@@ -75,7 +79,10 @@ class ProfPracTodoApp extends StatelessWidget {
           create: (_) => ProjectCubit(),
         ),
         BlocProvider<TaskCubit>(
-          create: (_) => TaskCubit(repository: taskRepository),
+          create: (_) => TaskCubit(
+            repository: taskRepository,
+            userId: initialUserId,
+          ),
         ),
       ],
       child: MaterialApp(

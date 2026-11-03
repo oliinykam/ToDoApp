@@ -9,7 +9,7 @@ class MockData {
   MockData._();
 
   static final UserModel defaultUser = UserModel(
-    id: 'u1',
+    id: 'u-andrii',
     fullName: 'Андрій Олійник',
     email: 'andrii.oliinyk.23@pnu.edu.ua',
     isAnonymous: false,

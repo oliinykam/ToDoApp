@@ -37,10 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
       listenWhen: (prev, curr) => prev.user?.id != curr.user?.id,
       listener: (context, authState) {
         final newUserId = authState.user?.id;
-        // Purge previous session data so anonymous tasks disappear upon login
         context.read<TaskCubit>().switchUser(
               newUserId,
-              clearPreviousData: true,
+              clearPreviousData: false,
             );
       },
       child: Scaffold(
@@ -367,6 +366,7 @@ class _TasksDashboardView extends StatelessWidget {
                 (context, index) {
                   final task = visibleTasks[index];
                   return TaskCard(
+                    key: ValueKey(task.id),
                     task: task,
                     onTap: () => TaskEditorSheet.show(context, task: task),
                     onToggleComplete: (_) =>
