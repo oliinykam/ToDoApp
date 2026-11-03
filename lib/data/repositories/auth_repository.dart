@@ -182,13 +182,9 @@ class AuthRepository implements IAuthRepository {
     final user = credential.user;
 
     if (user != null) {
-      await _createOrUpdateFirestoreProfile(
-        userId: user.uid,
-        email: 'guest_${user.uid.substring(0, 6)}@todo.guest',
-        fullName: 'Гість',
-        isAnonymous: true,
-      );
-
+      // NOTE: Do NOT create a document in Firestore for temporary anonymous sessions
+      // to avoid polluting the 'users' collection with temporary guest entries.
+      // Firestore profiles are created only when a user explicitly registers/signs up.
       final token = await user.getIdToken();
       if (token != null) {
         await _secureStorage.write(key: _keyToken, value: token);

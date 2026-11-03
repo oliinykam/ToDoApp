@@ -65,15 +65,15 @@ class ProfileScreen extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: authState.isGuest
+                              color: !authState.isAuthenticated
                                   ? AppColors.priorityMediumBg
                                   : AppColors.completedBg,
                               borderRadius: AppDimensions.roundedFull,
                             ),
                             child: Text(
-                              authState.isGuest ? 'Офлайн гість' : 'Авторизований',
+                              !authState.isAuthenticated ? 'Офлайн гість' : 'Авторизований',
                               style: AppTypography.labelSmall.copyWith(
-                                color: authState.isGuest
+                                color: !authState.isAuthenticated
                                     ? AppColors.priorityMedium
                                     : AppColors.completed,
                               ),
@@ -141,7 +141,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: AppDimensions.xxl),
 
             // Logout / Switch button
-            if (authState.isGuest)
+            if (!authState.isAuthenticated)
               CustomButton(
                 label: 'Увійти для хмарної синхронізації',
                 icon: Icons.login,
@@ -152,13 +152,13 @@ class ProfileScreen extends StatelessWidget {
               )
             else
               CustomButton(
-                label: 'Вийти в гостьовий режим (очистити сесію)',
+                label: 'Вийти з акаунта',
                 variant: ButtonVariant.outlined,
                 icon: Icons.logout,
                 onPressed: () {
                   HapticHelper.medium();
+                  context.read<AuthCubit>().signOut();
                   context.read<TaskCubit>().switchUser('guest-1', clearPreviousData: true);
-                  context.read<AuthCubit>().continueAsGuest();
                 },
               ),
             const SizedBox(height: AppDimensions.xl),
