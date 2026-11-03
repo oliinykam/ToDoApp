@@ -8,6 +8,9 @@ abstract class ISyncManager {
   /// Returns a cancel function.
   Future<void> Function() subscribeToCloudUpdates(String userId);
 
+  /// Unsubscribe from any active Firestore updates.
+  void unsubscribeFromCloudUpdates();
+
   /// Called when connectivity changes.
   void handleNetworkChange({required bool isOnline, required String userId});
 }

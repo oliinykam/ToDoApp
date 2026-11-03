@@ -36,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return BlocListener<AuthCubit, AuthState>(
       listenWhen: (prev, curr) => prev.user?.id != curr.user?.id,
       listener: (context, authState) {
-        final newUserId = authState.user?.id;
+        final newUserId = authState.user?.id ?? 'guest-1';
         final taskCubit = context.read<TaskCubit>();
         if (taskCubit.userId != newUserId) {
           taskCubit.switchUser(
@@ -195,14 +195,22 @@ class _TasksDashboardView extends StatelessWidget {
                 },
                 child: CircleAvatar(
                   radius: 19,
-                  backgroundColor: AppColors.primaryContainer,
-                  child: Text(
-                    _getInitials(authState.user?.fullName, authState.user?.email),
-                    style: AppTypography.titleMedium.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  backgroundColor: authState.isAuthenticated
+                      ? AppColors.primaryContainer
+                      : AppColors.surfaceVariant,
+                  child: authState.isAuthenticated
+                      ? Text(
+                          _getInitials(authState.user?.fullName, authState.user?.email),
+                          style: AppTypography.titleMedium.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_outline_rounded,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
                 ),
               ),
             ),
@@ -232,7 +240,7 @@ class _TasksDashboardView extends StatelessWidget {
             GestureDetector(
               onTap: () async {
                 HapticHelper.light();
-                if (authState.isGuest) {
+                if (!authState.isAuthenticated) {
                   ScaffoldMessenger.of(context).clearSnackBars();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -260,10 +268,8 @@ class _TasksDashboardView extends StatelessWidget {
                 }
               },
               child: SyncStatusBadge(
-                status: authState.isGuest
-                    ? (state.tasks.any((t) => t.syncStatus == 'pending')
-                        ? 'pending'
-                        : 'local')
+                status: !authState.isAuthenticated
+                    ? 'local'
                     : (state.tasks.any((t) => t.syncStatus == 'pending')
                         ? 'pending'
                         : 'synced'),

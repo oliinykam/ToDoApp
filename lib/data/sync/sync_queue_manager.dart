@@ -178,6 +178,8 @@ class SyncQueueManager implements ISyncManager {
 
   @override
   Future<void> Function() subscribeToCloudUpdates(String userId) {
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
     final firestore = _getFirestore();
     if (firestore == null) {
       return () async {};
@@ -224,6 +226,12 @@ class SyncQueueManager implements ISyncManager {
       await _firestoreSubscription?.cancel();
       _firestoreSubscription = null;
     };
+  }
+
+  @override
+  void unsubscribeFromCloudUpdates() {
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
   }
 
   FirebaseFirestore? _getFirestore() {

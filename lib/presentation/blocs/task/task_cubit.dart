@@ -242,8 +242,12 @@ class TaskCubit extends Cubit<TaskState> {
     }
 
     _syncWithCloudIfNeeded();
-    if (_syncManager != null && !targetId.startsWith('guest-')) {
-      _syncManager!.subscribeToCloudUpdates(targetId);
+    if (_syncManager != null) {
+      if (!targetId.startsWith('guest-')) {
+        _syncManager!.subscribeToCloudUpdates(targetId);
+      } else {
+        _syncManager!.unsubscribeFromCloudUpdates();
+      }
     }
   }
 

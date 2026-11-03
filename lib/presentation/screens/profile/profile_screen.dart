@@ -50,15 +50,23 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: AppColors.primaryContainer,
-                      child: Text(
-                        _getInitials(user?.fullName, user?.email),
-                        style: AppTypography.displayLarge.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
+                      backgroundColor: authState.isAuthenticated
+                          ? AppColors.primaryContainer
+                          : AppColors.surfaceVariant,
+                      child: authState.isAuthenticated
+                          ? Text(
+                              _getInitials(user?.fullName, user?.email),
+                              style: AppTypography.displayLarge.copyWith(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.person_outline_rounded,
+                              size: 32,
+                              color: AppColors.textSecondary,
+                            ),
                     ),
                     const SizedBox(width: AppDimensions.lg),
                     Expanded(
@@ -66,12 +74,16 @@ class ProfileScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.fullName ?? (user?.email?.split('@').first ?? 'Користувач'),
+                            authState.isAuthenticated
+                                ? (user?.fullName ?? (user?.email?.split('@').first ?? 'Користувач'))
+                                : 'Гість (Офлайн)',
                             style: AppTypography.titleLarge.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            user?.email ?? 'Гостьовий сеанс (Local-First)',
+                            authState.isAuthenticated
+                                ? (user?.email ?? 'Хмарний сеанс')
+                                : 'Дані зберігаються локально на цьому пристрої',
                             style: AppTypography.bodySmall.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -189,7 +201,14 @@ class ProfileScreen extends StatelessWidget {
                 onPressed: () {
                   HapticHelper.medium();
                   context.read<AuthCubit>().signOut();
-                  context.read<TaskCubit>().switchUser('guest-1', clearPreviousData: true);
+                  context.read<TaskCubit>().switchUser('guest-1', clearPreviousData: false);
+                  ScaffoldMessenger.of(context).clearSnackBars();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Ви вийшли з облікового запису. Додаток перейшов в офлайн-режим.'),
+                      duration: Duration(seconds: 3),
+                    ),
+                  );
                 },
               ),
             const SizedBox(height: AppDimensions.xl),
