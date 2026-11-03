@@ -118,16 +118,25 @@ class SyncQueueManager implements ISyncManager {
     while (attempt < maxAttempts && !success) {
       try {
         final pendingTasks = await _taskRepository.getPendingMutations(userId);
-        _emit(_currentState.copyWith(pendingCount: pendingTasks.length));
-
-        if (pendingTasks.isEmpty) {
-          success = true;
-          break;
-        }
 
         final firestore = _getFirestore();
         if (firestore == null) {
           // Firestore not available/configured in this environment
+          _emit(_currentState.copyWith(pendingCount: pendingTasks.length));
+          success = true;
+          break;
+        }
+
+        List<String> pendingDeletions = [];
+        try {
+          pendingDeletions = await _taskDao.getPendingDeletions(userId);
+        } catch (_) {}
+
+        _emit(_currentState.copyWith(
+          pendingCount: pendingTasks.length + pendingDeletions.length,
+        ));
+
+        if (pendingTasks.isEmpty && pendingDeletions.isEmpty) {
           success = true;
           break;
         }
@@ -140,6 +149,17 @@ class SyncQueueManager implements ISyncManager {
 
         final userTasksCollection = userDoc.collection('tasks');
 
+        // 1. Process pending deletions
+        for (final taskId in pendingDeletions) {
+          try {
+            await userTasksCollection.doc(taskId).delete();
+            await _taskDao.removePendingDeletion(taskId);
+          } catch (e) {
+            debugPrint('[SyncQueueManager] Failed to delete remote task $taskId: $e');
+          }
+        }
+
+        // 2. Process pending task mutations
         for (final task in pendingTasks) {
           final data = _taskToFirestoreMap(task);
           await userTasksCollection.doc(task.id).set(data, SetOptions(merge: true));
@@ -201,6 +221,17 @@ class SyncQueueManager implements ISyncManager {
           final localTask = await _taskRepository.getTaskById(remoteTask.id);
 
           if (localTask == null) {
+            // Check if this task was deleted locally and is pending deletion
+            final isDeleted = await _taskDao.isPendingDeletion(remoteTask.id);
+            if (isDeleted) {
+              // Task was deleted locally; propagate deletion to Firestore
+              try {
+                await collection.doc(remoteTask.id).delete();
+                await _taskDao.removePendingDeletion(remoteTask.id);
+              } catch (_) {}
+              continue;
+            }
+
             // New remote task -> save to SQLite as synced
             await _taskRepository.saveTask(
               remoteTask.copyWith(syncStatus: 'synced'),
@@ -217,7 +248,8 @@ class SyncQueueManager implements ISyncManager {
             }
           }
         } else if (docChange.type == DocumentChangeType.removed) {
-          await _taskRepository.deleteTask(docChange.doc.id);
+          await _taskDao.deleteTask(docChange.doc.id);
+          await _taskDao.removePendingDeletion(docChange.doc.id);
         }
       }
     });

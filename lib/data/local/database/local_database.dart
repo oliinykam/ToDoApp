@@ -30,7 +30,16 @@ class LocalDatabase {
       version: _dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
-      onOpen: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
+      onOpen: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS pending_deletions (
+            task_id    TEXT PRIMARY KEY,
+            user_id    TEXT NOT NULL,
+            deleted_at TEXT NOT NULL
+          )
+        ''');
+      },
     );
   }
 
@@ -143,6 +152,15 @@ class LocalDatabase {
         PRIMARY KEY (task_id, tag_id),
         FOREIGN KEY (task_id) REFERENCES tasks(task_id) ON DELETE CASCADE,
         FOREIGN KEY (tag_id)  REFERENCES tags(tag_id)   ON DELETE CASCADE
+      )
+    ''');
+
+    // 8. Offline deletions queue
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pending_deletions (
+        task_id    TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL,
+        deleted_at TEXT NOT NULL
       )
     ''');
 

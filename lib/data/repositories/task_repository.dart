@@ -104,6 +104,7 @@ class TaskRepository implements ITaskRepository {
     String userId = 'u1',
     bool notify = true,
   }) async {
+    await _taskDao.removePendingDeletion(task.id);
     await _ensureUser(userId);
 
     // 1. Ensure project exists if assigned
@@ -184,6 +185,7 @@ class TaskRepository implements ITaskRepository {
 
   @override
   Future<void> updateTask(TaskModel task, {String userId = 'u1'}) async {
+    await _taskDao.removePendingDeletion(task.id);
     await _ensureUser(userId);
 
     // 1. Update task row
@@ -257,7 +259,7 @@ class TaskRepository implements ITaskRepository {
 
   @override
   Future<void> deleteTask(String taskId, {String userId = 'u1'}) async {
-    await _taskDao.deleteTask(taskId);
+    await _taskDao.deleteTask(taskId, userId: userId);
     _notifySubscribers(userId);
   }
 

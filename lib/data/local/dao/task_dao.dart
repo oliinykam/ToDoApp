@@ -53,9 +53,61 @@ class TaskDao {
     );
   }
 
-  /// Hard-delete a task (CASCADE removes subtasks & reminders automatically).
-  Future<void> deleteTask(String taskId) async {
+  /// Record a task deletion in [pending_deletions] to ensure cloud sync removes it.
+  Future<void> recordPendingDeletion(String taskId, String userId) async {
     final db = await _database;
+    await db.insert(
+      'pending_deletions',
+      {
+        'task_id': taskId,
+        'user_id': userId,
+        'deleted_at': DateTime.now().toUtcIso(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Get all pending deletion task IDs for a user.
+  Future<List<String>> getPendingDeletions(String userId) async {
+    final db = await _database;
+    final results = await db.query(
+      'pending_deletions',
+      columns: ['task_id'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+    return results.map((r) => r['task_id'] as String).toList();
+  }
+
+  /// Remove a task from [pending_deletions] after successful cloud deletion or undo.
+  Future<void> removePendingDeletion(String taskId) async {
+    final db = await _database;
+    await db.delete(
+      'pending_deletions',
+      where: 'task_id = ?',
+      whereArgs: [taskId],
+    );
+  }
+
+  /// Check whether a task is pending deletion.
+  Future<bool> isPendingDeletion(String taskId) async {
+    final db = await _database;
+    final results = await db.query(
+      'pending_deletions',
+      columns: ['task_id'],
+      where: 'task_id = ?',
+      whereArgs: [taskId],
+      limit: 1,
+    );
+    return results.isNotEmpty;
+  }
+
+  /// Hard-delete a task (CASCADE removes subtasks & reminders automatically).
+  Future<void> deleteTask(String taskId, {String? userId}) async {
+    final db = await _database;
+    if (userId != null && !userId.startsWith('guest-')) {
+      await recordPendingDeletion(taskId, userId);
+    }
     await db.delete('tasks', where: 'task_id = ?', whereArgs: [taskId]);
   }
 
