@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/mock/mock_data.dart';
@@ -11,6 +12,7 @@ import '../local/dao/reminder_dao.dart';
 import '../local/dao/subtask_dao.dart';
 import '../local/dao/task_dao.dart';
 import '../local/dao/user_dao.dart';
+import '../local/database/local_database.dart';
 
 /// Concrete SSOT implementation of [ITaskRepository] backed by local SQLite.
 ///
@@ -402,33 +404,67 @@ class TaskRepository implements ITaskRepository {
     _ensuredUsers.add(userId);
   }
 
+  Future<bool> _isUserSeeded(String userId) async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      final rows = await db.query(
+        'app_metadata',
+        where: 'key = ?',
+        whereArgs: ['seeded_$userId'],
+        limit: 1,
+      );
+      return rows.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _markUserSeeded(String userId) async {
+    try {
+      final db = await LocalDatabase.instance.database;
+      await db.insert(
+        'app_metadata',
+        {'key': 'seeded_$userId', 'value': 'true'},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _ensureSeeded(String userId) async {
     await _ensureUser(userId);
-    final existing = await _taskDao.getActiveTasks(userId);
-    final hasCoreTasks = existing.any((t) => t['task_id'] == 'task-1');
-    if (existing.isEmpty || !hasCoreTasks) {
-      // Seed default projects
-      for (final p in MockData.initialProjects) {
-        _projectCache[p.id] = {
-          'name': p.name,
-          'color': p.colorHex,
-        };
-        await _projectDao.insertProject({
-          'project_id': p.id,
-          'user_id': userId,
-          'name': p.name,
-          'color_hex': p.colorHex,
-          'icon_name': p.iconName,
-          'is_default': p.isDefault ? 1 : 0,
-        });
-      }
-
-      // Seed initial tasks without intermediate stream notifications
-      final initialTasks = MockData.getInitialTasks();
-      for (final t in initialTasks) {
-        await saveTask(t, userId: userId, notify: false);
-      }
+    if (await _isUserSeeded(userId)) {
+      return;
     }
+
+    final existing = await _taskDao.getActiveTasks(userId);
+    if (existing.isNotEmpty) {
+      await _markUserSeeded(userId);
+      return;
+    }
+
+    // Seed default projects once
+    for (final p in MockData.initialProjects) {
+      _projectCache[p.id] = {
+        'name': p.name,
+        'color': p.colorHex,
+      };
+      await _projectDao.insertProject({
+        'project_id': p.id,
+        'user_id': userId,
+        'name': p.name,
+        'color_hex': p.colorHex,
+        'icon_name': p.iconName,
+        'is_default': p.isDefault ? 1 : 0,
+      });
+    }
+
+    // Seed initial tasks once
+    final initialTasks = MockData.getInitialTasks();
+    for (final t in initialTasks) {
+      await saveTask(t, userId: userId, notify: false);
+    }
+
+    await _markUserSeeded(userId);
   }
 
   void _notifySubscribers(String userId) {

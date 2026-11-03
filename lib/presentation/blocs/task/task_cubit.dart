@@ -170,7 +170,7 @@ class TaskCubit extends Cubit<TaskState> {
   })  : _repository = repository,
         _syncManager = syncManager,
         _userId = userId,
-        super(TaskState(tasks: MockData.getInitialTasks())) {
+        super(TaskState(tasks: repository == null ? MockData.getInitialTasks() : const [])) {
     if (_repository != null) {
       _listenToRepository();
     }

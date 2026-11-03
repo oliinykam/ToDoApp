@@ -39,6 +39,12 @@ class LocalDatabase {
             deleted_at TEXT NOT NULL
           )
         ''');
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS app_metadata (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          )
+        ''');
       },
     );
   }
@@ -161,6 +167,14 @@ class LocalDatabase {
         task_id    TEXT PRIMARY KEY,
         user_id    TEXT NOT NULL,
         deleted_at TEXT NOT NULL
+      )
+    ''');
+
+    // 9. Application metadata & seeding state
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_metadata (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
       )
     ''');
 
