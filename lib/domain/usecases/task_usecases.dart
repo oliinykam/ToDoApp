@@ -3,6 +3,7 @@ import '../models/task_model.dart';
 import '../models/subtask_model.dart';
 import '../repositories/i_task_repository.dart';
 import '../repositories/i_sync_notification.dart';
+import '../observers/task_observer.dart';
 import 'validation_engine.dart';
 
 const _uuid = Uuid();
@@ -64,6 +65,11 @@ class CreateTaskUseCase {
     );
 
     await _repo.saveTask(task);
+
+    // Notify GoF Observers about task creation
+    TaskEventPublisher.instance.notify(
+      TaskEvent(type: TaskLifecycleEvent.created, task: task),
+    );
 
     // Schedule local notification if reminder is set
     if (reminderInterval != null && dueDateUtc != null) {
@@ -180,6 +186,12 @@ class CompleteTaskUseCase {
     );
     await _repo.updateTask(completed);
     await _notifications.cancelRemindersForTask(task.id);
+
+    // Notify GoF Observers about task completion (gamification, streak, audit)
+    TaskEventPublisher.instance.notify(
+      TaskEvent(type: TaskLifecycleEvent.completed, task: completed),
+    );
+
     return completed;
   }
 }
