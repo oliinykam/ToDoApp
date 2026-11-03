@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/local/dao/project_tag_dao.dart';
+import 'data/notifications/fcm_service.dart';
 import 'data/notifications/notification_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/task_repository.dart';
@@ -41,7 +42,17 @@ void main() async {
   final authRepository = isFirebaseReady ? AuthRepository() : null;
   final initialUserId = authRepository?.currentUserId ?? 'u-andrii';
 
-  // 4. Start background sync queue if Firebase is active
+  // 4. Start Firebase Cloud Messaging (FCM) if Firebase is available
+  if (isFirebaseReady) {
+    try {
+      final fcmService = FcmService(notificationService: notificationService);
+      fcmService.initialise(userId: initialUserId);
+    } catch (e) {
+      debugPrint('FCM initialization skipped or failed: $e');
+    }
+  }
+
+  // 5. Start background sync queue if Firebase is active
   SyncQueueManager? syncQueueManager;
   if (isFirebaseReady) {
     try {
