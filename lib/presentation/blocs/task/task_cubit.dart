@@ -186,9 +186,16 @@ class TaskCubit extends Cubit<TaskState> {
     );
   }
 
+  String get userId => _userId;
+
   /// Switch the active user session (e.g. on login or logout).
+  /// If [migratePreviousData] is true, moves all tasks from the previous user to [newUserId] and marks pending sync.
   /// If [clearPreviousData] is true, deletes all local records for the previous user from the device.
-  Future<void> switchUser(String? newUserId, {bool clearPreviousData = false}) async {
+  Future<void> switchUser(
+    String? newUserId, {
+    bool clearPreviousData = false,
+    bool migratePreviousData = false,
+  }) async {
     final oldUserId = _userId;
     final targetId = (newUserId != null && newUserId.isNotEmpty) ? newUserId : 'guest-1';
     if (oldUserId == targetId) return;
@@ -196,9 +203,14 @@ class TaskCubit extends Cubit<TaskState> {
     _tasksSubscription?.cancel();
     _userId = targetId;
 
-    if (clearPreviousData) {
+    if (migratePreviousData && _repository != null) {
+      await _repository!.migrateUserData(
+        fromUserId: oldUserId,
+        toUserId: targetId,
+      );
+    } else if (clearPreviousData) {
       if (_repository != null) {
-        await _repository.clearUserData(oldUserId);
+        await _repository!.clearUserData(oldUserId);
       }
       emit(state.copyWith(tasks: []));
     }

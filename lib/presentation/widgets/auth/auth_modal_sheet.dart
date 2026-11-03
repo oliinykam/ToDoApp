@@ -9,6 +9,7 @@ import '../../blocs/auth/auth_cubit.dart';
 import '../../blocs/task/task_cubit.dart';
 import '../common/custom_button.dart';
 import '../common/custom_text_field.dart';
+import 'migration_choice_sheet.dart';
 
 class AuthModalSheet extends StatefulWidget {
   const AuthModalSheet({super.key});
@@ -82,16 +83,76 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
 
     return BlocConsumer<AuthCubit, AuthState>(
       listenWhen: (prev, curr) => prev.status != curr.status && curr.isAuthenticated,
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state.isAuthenticated && !state.isGuest) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Вхід виконано: ${state.user?.email ?? state.user?.fullName}'),
-              backgroundColor: AppColors.priorityLow,
-              duration: const Duration(seconds: 3),
-            ),
-          );
-          Navigator.of(context).pop();
+          final newUserId = state.user?.id;
+          final taskCubit = context.read<TaskCubit>();
+          final currentTasks = taskCubit.state.tasks;
+          final hasTasks = currentTasks.isNotEmpty;
+
+          if (hasTasks) {
+            if (_isSignUp) {
+              // Option 3: Registration automatically migrates local guest tasks
+              await taskCubit.switchUser(newUserId, migratePreviousData: true);
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('✓ Реєстрація успішна! Ваші завдання збережено в акаунті'),
+                    backgroundColor: AppColors.completed,
+                    duration: Duration(seconds: 4),
+                  ),
+                );
+              }
+              return;
+            } else {
+              // Option 3: Sign in to existing account prompts MigrationChoiceSheet
+              Navigator.of(context).pop();
+              if (context.mounted) {
+                await MigrationChoiceSheet.show(
+                  context,
+                  tasksCount: currentTasks.length,
+                  onMerge: () async {
+                    await taskCubit.switchUser(newUserId, migratePreviousData: true);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('✓ Локальні завдання обʼєднано з вашим акаунтом'),
+                          backgroundColor: AppColors.completed,
+                          duration: Duration(seconds: 4),
+                        ),
+                      );
+                    }
+                  },
+                  onDiscard: () async {
+                    await taskCubit.switchUser(newUserId, clearPreviousData: true);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Завантажено дані вашого акаунта'),
+                          duration: Duration(seconds: 3),
+                        ),
+                      );
+                    }
+                  },
+                );
+              }
+              return;
+            }
+          }
+
+          // If no guest tasks exist, standard seamless switch
+          await taskCubit.switchUser(newUserId, clearPreviousData: false);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Вхід виконано: ${state.user?.email ?? state.user?.fullName}'),
+                backgroundColor: AppColors.priorityLow,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+            Navigator.of(context).pop();
+          }
         }
       },
       builder: (context, state) {

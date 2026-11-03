@@ -37,10 +37,13 @@ class _HomeScreenState extends State<HomeScreen> {
       listenWhen: (prev, curr) => prev.user?.id != curr.user?.id,
       listener: (context, authState) {
         final newUserId = authState.user?.id;
-        context.read<TaskCubit>().switchUser(
-              newUserId,
-              clearPreviousData: false,
-            );
+        final taskCubit = context.read<TaskCubit>();
+        if (taskCubit.userId != newUserId) {
+          taskCubit.switchUser(
+            newUserId,
+            clearPreviousData: false,
+          );
+        }
       },
       child: Scaffold(
         body: IndexedStack(
