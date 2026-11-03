@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -15,6 +16,21 @@ class LocalDatabase {
   static final LocalDatabase instance = LocalDatabase._();
 
   Database? _db;
+
+  @visibleForTesting
+  static LocalDatabase createForTesting(Database db) {
+    final localDb = LocalDatabase._();
+    localDb._db = db;
+    return localDb;
+  }
+
+  @visibleForTesting
+  static Future<void> createSchema(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+    final instance = LocalDatabase._();
+    await instance._createV1(db);
+    await instance._migrateV1toV2(db);
+  }
 
   Future<Database> get database async {
     _db ??= await _openDatabase();

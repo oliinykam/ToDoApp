@@ -68,6 +68,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   mockito: ^5.4.4
   build_runner: ^2.4.12
+  sqflite_common_ffi: ^2.4.0+3
 
 flutter_launcher_icons:
   android: true
