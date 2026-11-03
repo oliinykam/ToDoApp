@@ -258,7 +258,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                     CustomTextField(
                       controller: _nameController,
                       labelText: "Повне ім'я",
-                      hintText: 'Андрій Олійник',
+                      hintText: "Олександр Коваленко",
                       prefixIcon: Icons.person_outline,
                       textInputAction: TextInputAction.next,
                       validator: (val) {
@@ -275,7 +275,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                   CustomTextField(
                     controller: _emailController,
                     labelText: 'Електронна пошта',
-                    hintText: 'andrii.oliinyk.23@pnu.edu.ua',
+                    hintText: 'example@gmail.com',
                     prefixIcon: Icons.email_outlined,
                     textInputAction: TextInputAction.next,
                     validator: (val) {
