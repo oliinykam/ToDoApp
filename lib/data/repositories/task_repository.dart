@@ -258,8 +258,12 @@ class TaskRepository implements ITaskRepository {
   }
 
   @override
-  Future<void> deleteTask(String taskId, {String userId = 'u1'}) async {
-    await _taskDao.deleteTask(taskId, userId: userId);
+  Future<void> deleteTask(
+    String taskId, {
+    String userId = 'u1',
+    bool recordPending = true,
+  }) async {
+    await _taskDao.deleteTask(taskId, userId: recordPending ? userId : null);
     _notifySubscribers(userId);
   }
 

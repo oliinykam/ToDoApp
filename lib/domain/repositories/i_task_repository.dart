@@ -18,13 +18,13 @@ abstract class ITaskRepository {
   Future<List<TaskModel>> searchTasks(String userId, String query);
 
   /// Persist a new task locally (sync_status = 'pending').
-  Future<void> saveTask(TaskModel task);
+  Future<void> saveTask(TaskModel task, {String userId = 'u1', bool notify = true});
 
   /// Update an existing task locally (sync_status = 'pending').
-  Future<void> updateTask(TaskModel task);
+  Future<void> updateTask(TaskModel task, {String userId = 'u1'});
 
   /// Delete a task locally (cascade subtasks + reminders).
-  Future<void> deleteTask(String taskId);
+  Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true});
 
   /// Returns all tasks that need to be replicated to Firestore.
   Future<List<TaskModel>> getPendingMutations(String userId);

@@ -8,17 +8,17 @@ class FakeTaskRepository implements ITaskRepository {
   final Map<String, TaskModel> storage = {};
 
   @override
-  Future<void> saveTask(TaskModel task) async {
+  Future<void> saveTask(TaskModel task, {String userId = 'u1', bool notify = true}) async {
     storage[task.id] = task;
   }
 
   @override
-  Future<void> updateTask(TaskModel task) async {
+  Future<void> updateTask(TaskModel task, {String userId = 'u1'}) async {
     storage[task.id] = task;
   }
 
   @override
-  Future<void> deleteTask(String taskId) async {
+  Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true}) async {
     storage.remove(taskId);
   }
 

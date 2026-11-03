@@ -12,13 +12,13 @@ class MockTaskRepository implements ITaskRepository {
   }
 
   @override
-  Future<void> saveTask(TaskModel task) async {}
+  Future<void> saveTask(TaskModel task, {String userId = 'u1', bool notify = true}) async {}
 
   @override
-  Future<void> updateTask(TaskModel task) async {}
+  Future<void> updateTask(TaskModel task, {String userId = 'u1'}) async {}
 
   @override
-  Future<void> deleteTask(String taskId) async {}
+  Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true}) async {}
 
   @override
   Future<TaskModel?> getTaskById(String taskId) async => null;
