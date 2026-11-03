@@ -270,6 +270,14 @@ class TaskRepository implements ITaskRepository {
   }
 
   @override
+  Future<void> markTasksSynced(List<String> taskIds, {String userId = 'u1'}) async {
+    for (final id in taskIds) {
+      await _taskDao.updateSyncStatus(id, 'synced');
+    }
+    _notifySubscribers(userId);
+  }
+
+  @override
   Future<void> clearUserData(String userId) async {
     await _taskDao.deleteAllTasksForUser(userId);
     _notifySubscribers(userId);

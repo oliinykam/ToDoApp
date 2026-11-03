@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
             clearPreviousData: false,
           );
         }
+        context.read<ProjectCubit>().switchUser(newUserId);
       },
       child: Scaffold(
         body: IndexedStack(
@@ -119,10 +120,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _TasksDashboardView extends StatelessWidget {
+class _TasksDashboardView extends StatefulWidget {
   final VoidCallback? onNavigateToProjects;
 
   const _TasksDashboardView({this.onNavigateToProjects});
+
+  @override
+  State<_TasksDashboardView> createState() => _TasksDashboardViewState();
+}
+
+class _TasksDashboardViewState extends State<_TasksDashboardView> {
+  bool _isManualSyncing = false;
 
   static String _getInitials(String? fullName, String? email) {
     if (fullName != null && fullName.trim().isNotEmpty && fullName != 'Користувач') {
@@ -256,7 +264,11 @@ class _TasksDashboardView extends StatelessWidget {
                       duration: Duration(seconds: 1),
                     ),
                   );
+                  setState(() => _isManualSyncing = true);
                   final success = await taskCubit.syncWithCloud();
+                  if (mounted) {
+                    setState(() => _isManualSyncing = false);
+                  }
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -274,9 +286,11 @@ class _TasksDashboardView extends StatelessWidget {
               child: SyncStatusBadge(
                 status: !authState.isAuthenticated
                     ? 'local'
-                    : (state.tasks.any((t) => t.syncStatus == 'pending')
-                        ? 'pending'
-                        : 'synced'),
+                    : (_isManualSyncing
+                        ? 'syncing'
+                        : (state.tasks.any((t) => t.syncStatus == 'pending')
+                            ? 'pending'
+                            : 'synced')),
               ),
             ),
             const SizedBox(width: 2),
@@ -341,7 +355,7 @@ class _TasksDashboardView extends StatelessWidget {
                   label: const Text('Керувати...'),
                   onPressed: () {
                     HapticHelper.light();
-                    onNavigateToProjects?.call();
+                    widget.onNavigateToProjects?.call();
                   },
                 ),
               ],

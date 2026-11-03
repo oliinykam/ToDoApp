@@ -9,6 +9,8 @@ class MockTaskRepository implements ITaskRepository {
   String? lastUpdatedUserId;
   String? lastDeletedUserId;
   bool? lastRecordPending;
+  List<String>? lastSyncedTaskIds;
+  String? lastSyncedUserId;
 
   @override
   Future<List<TaskModel>> getPendingMutations(String userId) async {
@@ -29,6 +31,12 @@ class MockTaskRepository implements ITaskRepository {
   Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true}) async {
     lastDeletedUserId = userId;
     lastRecordPending = recordPending;
+  }
+
+  @override
+  Future<void> markTasksSynced(List<String> taskIds, {String userId = 'u1'}) async {
+    lastSyncedTaskIds = taskIds;
+    lastSyncedUserId = userId;
   }
 
   @override
@@ -109,6 +117,21 @@ void main() {
 
       expect(repo.lastDeletedUserId, 'user-custom');
       expect(repo.lastRecordPending, false);
+    });
+
+    test('markTasksSynced marks tasks synced and tracks synced tasks list', () async {
+      final repo = MockTaskRepository();
+      await repo.markTasksSynced(['t1', 't2'], userId: 'user-synced');
+
+      expect(repo.lastSyncedTaskIds, ['t1', 't2']);
+      expect(repo.lastSyncedUserId, 'user-synced');
+    });
+
+    test('SyncQueueManager exposes onProjectsUpdated stream', () {
+      final repo = MockTaskRepository();
+      final manager = SyncQueueManager(taskRepository: repo);
+
+      expect(manager.onProjectsUpdated, isA<Stream<void>>());
     });
   });
 }

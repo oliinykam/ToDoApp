@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/local/dao/project_tag_dao.dart';
 import 'data/notifications/notification_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/task_repository.dart';
@@ -34,8 +35,9 @@ void main() async {
     debugPrint('Notification service initialization skipped or failed: $e');
   }
 
-  // 3. Initialize Repositories (SQLite SSOT + Firebase)
+  // 3. Initialize Repositories & DAOs (SQLite SSOT + Firebase)
   final taskRepository = TaskRepository();
+  final projectDao = ProjectDao();
   final authRepository = isFirebaseReady ? AuthRepository() : null;
   final initialUserId = authRepository?.currentUserId ?? 'u-andrii';
 
@@ -46,10 +48,11 @@ void main() async {
       final networkMonitor = NetworkMonitor();
       syncQueueManager = SyncQueueManager(
         taskRepository: taskRepository,
+        projectDao: projectDao,
         networkMonitor: networkMonitor,
         initialUserId: initialUserId,
       );
-      // Auto-replicate pending SQLite tasks on app launch & subscribe to cloud updates
+      // Auto-replicate pending SQLite tasks & projects on app launch & subscribe to cloud updates
       if (initialUserId.isNotEmpty && !initialUserId.startsWith('guest-')) {
         syncQueueManager.syncPendingQueue(initialUserId);
         syncQueueManager.subscribeToCloudUpdates(initialUserId);
@@ -61,6 +64,7 @@ void main() async {
 
   runApp(ProfPracTodoApp(
     taskRepository: taskRepository,
+    projectDao: projectDao,
     authRepository: authRepository,
     syncQueueManager: syncQueueManager,
     initialUserId: initialUserId,
@@ -69,6 +73,7 @@ void main() async {
 
 class ProfPracTodoApp extends StatelessWidget {
   final TaskRepository? taskRepository;
+  final ProjectDao? projectDao;
   final AuthRepository? authRepository;
   final SyncQueueManager? syncQueueManager;
   final String initialUserId;
@@ -76,6 +81,7 @@ class ProfPracTodoApp extends StatelessWidget {
   const ProfPracTodoApp({
     super.key,
     this.taskRepository,
+    this.projectDao,
     this.authRepository,
     this.syncQueueManager,
     this.initialUserId = 'u-andrii',
@@ -89,7 +95,11 @@ class ProfPracTodoApp extends StatelessWidget {
           create: (_) => AuthCubit(authRepository: authRepository),
         ),
         BlocProvider<ProjectCubit>(
-          create: (_) => ProjectCubit(),
+          create: (_) => ProjectCubit(
+            projectDao: projectDao,
+            syncManager: syncQueueManager,
+            userId: initialUserId,
+          ),
         ),
         BlocProvider<TaskCubit>(
           create: (_) => TaskCubit(

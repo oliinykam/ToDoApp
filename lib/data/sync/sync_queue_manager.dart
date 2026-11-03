@@ -9,6 +9,7 @@ import '../../domain/models/task_model.dart';
 import '../../domain/repositories/i_sync_notification.dart';
 import '../../domain/repositories/i_task_repository.dart';
 import '../../domain/usecases/conflict_resolver.dart';
+import '../local/dao/project_tag_dao.dart';
 import '../local/dao/task_dao.dart';
 import 'network_monitor.dart';
 
@@ -46,7 +47,7 @@ class SyncState {
 /// Offline-first SyncQueueManager implementing [ISyncManager].
 ///
 /// Features:
-/// - Flushes all pending SQLite task mutations to Firestore `users/{uid}/tasks`.
+/// - Flushes all pending SQLite task and project mutations to Firestore `users/{uid}/...`.
 /// - Automatic retry with exponential backoff (1s -> 2s -> 4s -> max 60s).
 /// - Conflict resolution using [ConflictResolver] (Last-Write-Wins UTC strategy).
 /// - Subscribes to Firestore real-time snapshots to keep SQLite in sync with other devices.
@@ -54,26 +55,32 @@ class SyncState {
 class SyncQueueManager implements ISyncManager {
   final ITaskRepository _taskRepository;
   final TaskDao _taskDao;
+  final ProjectDao _projectDao;
   final FirebaseFirestore? _firestore;
   final NetworkMonitor? _networkMonitor;
   String? _currentUserId;
 
   final StreamController<SyncState> _syncStateController =
       StreamController<SyncState>.broadcast();
+  final StreamController<void> _projectsUpdateController =
+      StreamController<void>.broadcast();
   SyncState _currentState = const SyncState();
 
   StreamSubscription<bool>? _networkSubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreProjectsSubscription;
   bool _isSyncing = false;
 
   SyncQueueManager({
     required ITaskRepository taskRepository,
     TaskDao? taskDao,
+    ProjectDao? projectDao,
     FirebaseFirestore? firestore,
     NetworkMonitor? networkMonitor,
     String? initialUserId,
   })  : _taskRepository = taskRepository,
         _taskDao = taskDao ?? TaskDao(),
+        _projectDao = projectDao ?? ProjectDao(),
         _firestore = firestore,
         _networkMonitor = networkMonitor,
         _currentUserId = initialUserId {
@@ -81,6 +88,7 @@ class SyncQueueManager implements ISyncManager {
   }
 
   Stream<SyncState> get syncStateStream => _syncStateController.stream;
+  Stream<void> get onProjectsUpdated => _projectsUpdateController.stream;
   SyncState get currentState => _currentState;
   String? get currentUserId => _currentUserId;
 
@@ -140,14 +148,14 @@ class SyncQueueManager implements ISyncManager {
           pendingDeletions = await _taskDao.getPendingDeletions(userId);
         } catch (_) {}
 
-        _emit(_currentState.copyWith(
-          pendingCount: pendingTasks.length + pendingDeletions.length,
-        ));
+        List<String> pendingProjectDeletions = [];
+        try {
+          pendingProjectDeletions = await _projectDao.getPendingDeletions(userId);
+        } catch (_) {}
 
-        if (pendingTasks.isEmpty && pendingDeletions.isEmpty) {
-          success = true;
-          break;
-        }
+        _emit(_currentState.copyWith(
+          pendingCount: pendingTasks.length + pendingDeletions.length + pendingProjectDeletions.length,
+        ));
 
         final userDoc = firestore.collection('users').doc(userId);
         await userDoc.set({
@@ -156,8 +164,9 @@ class SyncQueueManager implements ISyncManager {
         }, SetOptions(merge: true));
 
         final userTasksCollection = userDoc.collection('tasks');
+        final userProjectsCollection = userDoc.collection('projects');
 
-        // Chunk mutations & deletions into batches (Firestore batch limit is 500)
+        // 1. Chunk task mutations & deletions into batches (Firestore batch limit is 500)
         const batchLimit = 400;
         final allDeletions = List<String>.from(pendingDeletions);
         final allTasks = List<TaskModel>.from(pendingTasks);
@@ -190,9 +199,37 @@ class SyncQueueManager implements ISyncManager {
           for (final taskId in batchDeletions) {
             await _taskDao.removePendingDeletion(taskId);
           }
-          for (final task in batchTasks) {
-            await _taskDao.updateSyncStatus(task.id, 'synced');
-          }
+
+          // Mark tasks synced in SQLite AND notify repository stream subscribers
+          await _taskRepository.markTasksSynced(
+            batchTasks.map((t) => t.id).toList(),
+            userId: userId,
+          );
+        }
+
+        // 2. Synchronize projects
+        final projectBatch = firestore.batch();
+        for (final projId in pendingProjectDeletions) {
+          projectBatch.delete(userProjectsCollection.doc(projId));
+        }
+
+        final localProjects = await _projectDao.getProjectsForUser(userId);
+        for (final p in localProjects) {
+          final projId = p['project_id'] as String;
+          projectBatch.set(userProjectsCollection.doc(projId), {
+            'id': projId,
+            'name': p['name'],
+            'color_hex': p['color_hex'] ?? '#2563EB',
+            'icon_name': p['icon_name'] ?? 'folder',
+            'is_default': (p['is_default'] as int? ?? 0) == 1,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }, SetOptions(merge: true));
+        }
+
+        await projectBatch.commit();
+
+        for (final projId in pendingProjectDeletions) {
+          await _projectDao.removePendingDeletion(projId);
         }
 
         success = true;
@@ -230,17 +267,26 @@ class SyncQueueManager implements ISyncManager {
     _currentUserId = userId;
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
+    _firestoreProjectsSubscription?.cancel();
+    _firestoreProjectsSubscription = null;
+
     final firestore = _getFirestore();
     if (firestore == null) {
       return () async {};
     }
 
-    final collection = firestore
+    final tasksCollection = firestore
         .collection('users')
         .doc(userId)
         .collection('tasks');
 
-    _firestoreSubscription = collection.snapshots().listen((snapshot) async {
+    final projectsCollection = firestore
+        .collection('users')
+        .doc(userId)
+        .collection('projects');
+
+    // 1. Subscribe to tasks
+    _firestoreSubscription = tasksCollection.snapshots().listen((snapshot) async {
       for (final docChange in snapshot.docChanges) {
         // Skip local mutations that haven't been confirmed by the server yet
         if (docChange.doc.metadata.hasPendingWrites) {
@@ -261,7 +307,7 @@ class SyncQueueManager implements ISyncManager {
             if (isDeleted) {
               // Task was deleted locally; propagate deletion to Firestore
               try {
-                await collection.doc(remoteTask.id).delete();
+                await tasksCollection.doc(remoteTask.id).delete();
                 await _taskDao.removePendingDeletion(remoteTask.id);
               } catch (_) {}
               continue;
@@ -286,7 +332,7 @@ class SyncQueueManager implements ISyncManager {
               // Local won -> remote is outdated. Re-push if pending
               if (localTask.syncStatus == 'pending') {
                 try {
-                  await collection.doc(localTask.id).set(
+                  await tasksCollection.doc(localTask.id).set(
                     _taskToFirestoreMap(localTask),
                     SetOptions(merge: true),
                   );
@@ -307,9 +353,56 @@ class SyncQueueManager implements ISyncManager {
       }
     });
 
+    // 2. Subscribe to projects
+    _firestoreProjectsSubscription = projectsCollection.snapshots().listen((snapshot) async {
+      var hasChanged = false;
+      for (final docChange in snapshot.docChanges) {
+        if (docChange.doc.metadata.hasPendingWrites) continue;
+
+        if (docChange.type == DocumentChangeType.added ||
+            docChange.type == DocumentChangeType.modified) {
+          final data = docChange.doc.data();
+          if (data == null) continue;
+
+          final projId = (data['id'] as String?)?.isNotEmpty == true
+              ? (data['id'] as String)
+              : docChange.doc.id;
+
+          final isDeleted = await _projectDao.isPendingDeletion(projId);
+          if (isDeleted) {
+            try {
+              await projectsCollection.doc(projId).delete();
+              await _projectDao.removePendingDeletion(projId);
+            } catch (_) {}
+            continue;
+          }
+
+          await _projectDao.insertProject({
+            'project_id': projId,
+            'user_id': userId,
+            'name': data['name'] as String? ?? 'Проєкт',
+            'color_hex': data['color_hex'] as String? ?? '#2563EB',
+            'icon_name': data['icon_name'] as String? ?? 'folder',
+            'is_default': (data['is_default'] as bool? ?? false) ? 1 : 0,
+          });
+          hasChanged = true;
+        } else if (docChange.type == DocumentChangeType.removed) {
+          await _projectDao.deleteProject(docChange.doc.id);
+          await _projectDao.removePendingDeletion(docChange.doc.id);
+          hasChanged = true;
+        }
+      }
+
+      if (hasChanged && !_projectsUpdateController.isClosed) {
+        _projectsUpdateController.add(null);
+      }
+    });
+
     return () async {
       await _firestoreSubscription?.cancel();
       _firestoreSubscription = null;
+      await _firestoreProjectsSubscription?.cancel();
+      _firestoreProjectsSubscription = null;
     };
   }
 
@@ -317,6 +410,8 @@ class SyncQueueManager implements ISyncManager {
   void unsubscribeFromCloudUpdates() {
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
+    _firestoreProjectsSubscription?.cancel();
+    _firestoreProjectsSubscription = null;
   }
 
   FirebaseFirestore? _getFirestore() {
@@ -421,6 +516,8 @@ class SyncQueueManager implements ISyncManager {
   void dispose() {
     _networkSubscription?.cancel();
     _firestoreSubscription?.cancel();
+    _firestoreProjectsSubscription?.cancel();
+    _projectsUpdateController.close();
     _syncStateController.close();
   }
 }

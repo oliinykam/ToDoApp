@@ -26,6 +26,9 @@ abstract class ITaskRepository {
   /// Delete a task locally (cascade subtasks + reminders).
   Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true});
 
+  /// Marks specified tasks as synced in the local cache and notifies subscribers.
+  Future<void> markTasksSynced(List<String> taskIds, {String userId = 'u1'});
+
   /// Returns all tasks that need to be replicated to Firestore.
   Future<List<TaskModel>> getPendingMutations(String userId);
 

@@ -30,11 +30,63 @@ class ProjectDao {
     );
   }
 
-  Future<void> deleteProject(String projectId) async {
+  Future<void> deleteProject(String projectId, {String? userId}) async {
     final db = await _database;
+    if (userId != null && !userId.startsWith('guest-')) {
+      await recordPendingDeletion(projectId, userId);
+    }
     // Tasks with this project_id get SET NULL via FK policy.
     await db.delete('projects',
         where: 'project_id = ?', whereArgs: [projectId]);
+  }
+
+  /// Record a project deletion in [pending_project_deletions] to ensure cloud sync removes it.
+  Future<void> recordPendingDeletion(String projectId, String userId) async {
+    final db = await _database;
+    await db.insert(
+      'pending_project_deletions',
+      {
+        'project_id': projectId,
+        'user_id': userId,
+        'deleted_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Get all pending deletion project IDs for a user.
+  Future<List<String>> getPendingDeletions(String userId) async {
+    final db = await _database;
+    final results = await db.query(
+      'pending_project_deletions',
+      columns: ['project_id'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+    return results.map((r) => r['project_id'] as String).toList();
+  }
+
+  /// Remove a project from [pending_project_deletions].
+  Future<void> removePendingDeletion(String projectId) async {
+    final db = await _database;
+    await db.delete(
+      'pending_project_deletions',
+      where: 'project_id = ?',
+      whereArgs: [projectId],
+    );
+  }
+
+  /// Check whether a project is pending deletion.
+  Future<bool> isPendingDeletion(String projectId) async {
+    final db = await _database;
+    final results = await db.query(
+      'pending_project_deletions',
+      columns: ['project_id'],
+      where: 'project_id = ?',
+      whereArgs: [projectId],
+      limit: 1,
+    );
+    return results.isNotEmpty;
   }
 
   /// Migrates user projects to [toUserId]. Duplicate project IDs are preserved for toUserId.

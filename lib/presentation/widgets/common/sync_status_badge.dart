@@ -17,6 +17,10 @@ class SyncStatusBadge extends StatelessWidget {
     String label;
 
     switch (status) {
+      case 'syncing':
+        dotColor = AppColors.syncPending;
+        label = 'Синхронізація...';
+        break;
       case 'local':
         dotColor = AppColors.primary;
         label = 'Локально';

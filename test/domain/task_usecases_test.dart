@@ -23,6 +23,15 @@ class FakeTaskRepository implements ITaskRepository {
   }
 
   @override
+  Future<void> markTasksSynced(List<String> taskIds, {String userId = 'u1'}) async {
+    for (final id in taskIds) {
+      if (storage.containsKey(id)) {
+        storage[id] = storage[id]!.copyWith(syncStatus: 'synced');
+      }
+    }
+  }
+
+  @override
   Future<TaskModel?> getTaskById(String taskId) async {
     return storage[taskId];
   }

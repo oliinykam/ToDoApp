@@ -40,6 +40,13 @@ class LocalDatabase {
           )
         ''');
         await db.execute('''
+          CREATE TABLE IF NOT EXISTS pending_project_deletions (
+            project_id TEXT PRIMARY KEY,
+            user_id    TEXT NOT NULL,
+            deleted_at TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
           CREATE TABLE IF NOT EXISTS app_metadata (
             key   TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -165,6 +172,15 @@ class LocalDatabase {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS pending_deletions (
         task_id    TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL,
+        deleted_at TEXT NOT NULL
+      )
+    ''');
+
+    // 8b. Offline project deletions queue
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pending_project_deletions (
+        project_id TEXT PRIMARY KEY,
         user_id    TEXT NOT NULL,
         deleted_at TEXT NOT NULL
       )
