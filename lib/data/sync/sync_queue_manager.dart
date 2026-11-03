@@ -56,6 +56,7 @@ class SyncQueueManager implements ISyncManager {
   final TaskDao _taskDao;
   final FirebaseFirestore? _firestore;
   final NetworkMonitor? _networkMonitor;
+  String? _currentUserId;
 
   final StreamController<SyncState> _syncStateController =
       StreamController<SyncState>.broadcast();
@@ -70,15 +71,18 @@ class SyncQueueManager implements ISyncManager {
     TaskDao? taskDao,
     FirebaseFirestore? firestore,
     NetworkMonitor? networkMonitor,
+    String? initialUserId,
   })  : _taskRepository = taskRepository,
         _taskDao = taskDao ?? TaskDao(),
         _firestore = firestore,
-        _networkMonitor = networkMonitor {
+        _networkMonitor = networkMonitor,
+        _currentUserId = initialUserId {
     _initNetworkMonitoring();
   }
 
   Stream<SyncState> get syncStateStream => _syncStateController.stream;
   SyncState get currentState => _currentState;
+  String? get currentUserId => _currentUserId;
 
   void _emit(SyncState state) {
     _currentState = state;
@@ -90,7 +94,10 @@ class SyncQueueManager implements ISyncManager {
   void _initNetworkMonitoring() {
     if (_networkMonitor != null) {
       _networkSubscription = _networkMonitor.onConnectivityChanged.listen((isOnline) {
-        handleNetworkChange(isOnline: isOnline, userId: 'u1');
+        final uid = _currentUserId;
+        if (uid != null && uid.isNotEmpty && !uid.startsWith('guest-')) {
+          handleNetworkChange(isOnline: isOnline, userId: uid);
+        }
       });
     }
   }
@@ -105,6 +112,7 @@ class SyncQueueManager implements ISyncManager {
 
   @override
   Future<void> syncPendingQueue(String userId) async {
+    _currentUserId = userId;
     if (_isSyncing) return;
     _isSyncing = true;
 
@@ -149,21 +157,42 @@ class SyncQueueManager implements ISyncManager {
 
         final userTasksCollection = userDoc.collection('tasks');
 
-        // 1. Process pending deletions
-        for (final taskId in pendingDeletions) {
-          try {
-            await userTasksCollection.doc(taskId).delete();
-            await _taskDao.removePendingDeletion(taskId);
-          } catch (e) {
-            debugPrint('[SyncQueueManager] Failed to delete remote task $taskId: $e');
-          }
-        }
+        // Chunk mutations & deletions into batches (Firestore batch limit is 500)
+        const batchLimit = 400;
+        final allDeletions = List<String>.from(pendingDeletions);
+        final allTasks = List<TaskModel>.from(pendingTasks);
+        var delIdx = 0;
+        var taskIdx = 0;
 
-        // 2. Process pending task mutations
-        for (final task in pendingTasks) {
-          final data = _taskToFirestoreMap(task);
-          await userTasksCollection.doc(task.id).set(data, SetOptions(merge: true));
-          await _taskDao.updateSyncStatus(task.id, 'synced');
+        while (delIdx < allDeletions.length || taskIdx < allTasks.length) {
+          final batch = firestore.batch();
+          var opCount = 0;
+
+          final batchDeletions = <String>[];
+          while (delIdx < allDeletions.length && opCount < batchLimit) {
+            final taskId = allDeletions[delIdx++];
+            batch.delete(userTasksCollection.doc(taskId));
+            batchDeletions.add(taskId);
+            opCount++;
+          }
+
+          final batchTasks = <TaskModel>[];
+          while (taskIdx < allTasks.length && opCount < batchLimit) {
+            final task = allTasks[taskIdx++];
+            final data = _taskToFirestoreMap(task);
+            batch.set(userTasksCollection.doc(task.id), data, SetOptions(merge: true));
+            batchTasks.add(task);
+            opCount++;
+          }
+
+          await batch.commit();
+
+          for (final taskId in batchDeletions) {
+            await _taskDao.removePendingDeletion(taskId);
+          }
+          for (final task in batchTasks) {
+            await _taskDao.updateSyncStatus(task.id, 'synced');
+          }
         }
 
         success = true;
@@ -198,6 +227,7 @@ class SyncQueueManager implements ISyncManager {
 
   @override
   Future<void> Function() subscribeToCloudUpdates(String userId) {
+    _currentUserId = userId;
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
     final firestore = _getFirestore();
@@ -212,12 +242,17 @@ class SyncQueueManager implements ISyncManager {
 
     _firestoreSubscription = collection.snapshots().listen((snapshot) async {
       for (final docChange in snapshot.docChanges) {
+        // Skip local mutations that haven't been confirmed by the server yet
+        if (docChange.doc.metadata.hasPendingWrites) {
+          continue;
+        }
+
         if (docChange.type == DocumentChangeType.added ||
             docChange.type == DocumentChangeType.modified) {
           final data = docChange.doc.data();
           if (data == null) continue;
 
-          final remoteTask = _firestoreMapToTask(data);
+          final remoteTask = _firestoreMapToTask(data, docId: docChange.doc.id);
           final localTask = await _taskRepository.getTaskById(remoteTask.id);
 
           if (localTask == null) {
@@ -232,23 +267,41 @@ class SyncQueueManager implements ISyncManager {
               continue;
             }
 
-            // New remote task -> save to SQLite as synced
+            // New remote task -> save to SQLite as synced for the active user
             await _taskRepository.saveTask(
               remoteTask.copyWith(syncStatus: 'synced'),
+              userId: userId,
             );
           } else {
             // Existing task -> resolve conflict
             final resolved = ConflictResolver.resolve(localTask, remoteTask);
 
             if (resolved == remoteTask) {
-              // Remote won -> update local cache
+              // Remote won -> update local cache with active userId
               await _taskRepository.updateTask(
                 resolved.copyWith(syncStatus: 'synced'),
+                userId: userId,
               );
+            } else {
+              // Local won -> remote is outdated. Re-push if pending
+              if (localTask.syncStatus == 'pending') {
+                try {
+                  await collection.doc(localTask.id).set(
+                    _taskToFirestoreMap(localTask),
+                    SetOptions(merge: true),
+                  );
+                  await _taskDao.updateSyncStatus(localTask.id, 'synced');
+                } catch (_) {}
+              }
             }
           }
         } else if (docChange.type == DocumentChangeType.removed) {
-          await _taskDao.deleteTask(docChange.doc.id);
+          // Propagate remote deletion to local SQLite and notify repository subscribers
+          await _taskRepository.deleteTask(
+            docChange.doc.id,
+            userId: userId,
+            recordPending: false,
+          );
           await _taskDao.removePendingDeletion(docChange.doc.id);
         }
       }
@@ -307,7 +360,7 @@ class SyncQueueManager implements ISyncManager {
     };
   }
 
-  TaskModel _firestoreMapToTask(Map<String, dynamic> map) {
+  TaskModel _firestoreMapToTask(Map<String, dynamic> map, {String? docId}) {
     final rawTags = (map['tags'] as List<dynamic>?) ?? [];
     final tags = rawTags.map((t) {
       final m = t as Map<String, dynamic>;
@@ -323,15 +376,19 @@ class SyncQueueManager implements ISyncManager {
       final m = s as Map<String, dynamic>;
       return SubtaskModel(
         id: m['id'] as String? ?? '',
-        taskId: map['id'] as String? ?? '',
+        taskId: (map['id'] as String?) ?? docId ?? '',
         title: m['title'] as String? ?? '',
         isCompleted: m['is_completed'] as bool? ?? false,
         orderIndex: m['order_index'] as int? ?? 0,
       );
     }).toList();
 
+    final id = (map['id'] as String?)?.isNotEmpty == true
+        ? (map['id'] as String)
+        : (docId ?? '');
+
     return TaskModel(
-      id: map['id'] as String,
+      id: id,
       title: map['title'] as String? ?? 'Untitled',
       description: map['description'] as String?,
       priority: map['priority'] as String? ?? 'medium',

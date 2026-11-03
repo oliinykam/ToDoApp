@@ -174,6 +174,9 @@ class TaskCubit extends Cubit<TaskState> {
     if (_repository != null) {
       _listenToRepository();
     }
+    if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      _syncManager!.subscribeToCloudUpdates(_userId);
+    }
   }
 
   void _listenToRepository() {
@@ -198,10 +201,12 @@ class TaskCubit extends Cubit<TaskState> {
     }
   }
 
-  Future<void> syncWithCloud() async {
+  Future<bool> syncWithCloud() async {
     if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
       await _syncManager!.syncPendingQueue(_userId);
+      return true;
     }
+    return false;
   }
 
   /// Switch the active user session (e.g. on login or logout).
@@ -252,32 +257,17 @@ class TaskCubit extends Cubit<TaskState> {
   }
 
   void _saveToRepo(TaskModel task) {
-    final repo = _repository;
-    if (repo is TaskRepository) {
-      repo.saveTask(task, userId: _userId);
-    } else {
-      repo?.saveTask(task);
-    }
+    _repository?.saveTask(task, userId: _userId);
     _syncWithCloudIfNeeded();
   }
 
   void _updateInRepo(TaskModel task) {
-    final repo = _repository;
-    if (repo is TaskRepository) {
-      repo.updateTask(task, userId: _userId);
-    } else {
-      repo?.updateTask(task);
-    }
+    _repository?.updateTask(task, userId: _userId);
     _syncWithCloudIfNeeded();
   }
 
   void _deleteFromRepo(String taskId) {
-    final repo = _repository;
-    if (repo is TaskRepository) {
-      repo.deleteTask(taskId, userId: _userId);
-    } else {
-      repo?.deleteTask(taskId);
-    }
+    _repository?.deleteTask(taskId, userId: _userId);
     _syncWithCloudIfNeeded();
   }
 

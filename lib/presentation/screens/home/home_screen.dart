@@ -256,12 +256,16 @@ class _TasksDashboardView extends StatelessWidget {
                       duration: Duration(seconds: 1),
                     ),
                   );
-                  await taskCubit.syncWithCloud();
+                  final success = await taskCubit.syncWithCloud();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Дані успішно синхронізовано з хмарою!'),
-                        duration: Duration(seconds: 2),
+                      SnackBar(
+                        content: Text(
+                          success
+                              ? 'Дані успішно синхронізовано з хмарою!'
+                              : 'Помилка синхронізації або відсутній інтернет',
+                        ),
+                        duration: const Duration(seconds: 2),
                       ),
                     );
                   }

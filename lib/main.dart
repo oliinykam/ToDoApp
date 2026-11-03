@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'data/notifications/notification_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/task_repository.dart';
+import 'data/sync/network_monitor.dart';
 import 'data/sync/sync_queue_manager.dart';
 import 'presentation/blocs/auth/auth_cubit.dart';
 import 'presentation/blocs/project/project_cubit.dart';
@@ -42,9 +43,17 @@ void main() async {
   SyncQueueManager? syncQueueManager;
   if (isFirebaseReady) {
     try {
-      syncQueueManager = SyncQueueManager(taskRepository: taskRepository);
-      // Auto-replicate pending SQLite tasks on app launch
-      syncQueueManager.syncPendingQueue(initialUserId);
+      final networkMonitor = NetworkMonitor();
+      syncQueueManager = SyncQueueManager(
+        taskRepository: taskRepository,
+        networkMonitor: networkMonitor,
+        initialUserId: initialUserId,
+      );
+      // Auto-replicate pending SQLite tasks on app launch & subscribe to cloud updates
+      if (initialUserId.isNotEmpty && !initialUserId.startsWith('guest-')) {
+        syncQueueManager.syncPendingQueue(initialUserId);
+        syncQueueManager.subscribeToCloudUpdates(initialUserId);
+      }
     } catch (e) {
       debugPrint('SyncQueueManager startup error: $e');
     }

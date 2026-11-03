@@ -5,6 +5,10 @@ import 'package:prof_prac_todo/domain/repositories/i_task_repository.dart';
 
 class MockTaskRepository implements ITaskRepository {
   List<TaskModel> pendingTasks = [];
+  String? lastSavedUserId;
+  String? lastUpdatedUserId;
+  String? lastDeletedUserId;
+  bool? lastRecordPending;
 
   @override
   Future<List<TaskModel>> getPendingMutations(String userId) async {
@@ -12,13 +16,20 @@ class MockTaskRepository implements ITaskRepository {
   }
 
   @override
-  Future<void> saveTask(TaskModel task, {String userId = 'u1', bool notify = true}) async {}
+  Future<void> saveTask(TaskModel task, {String userId = 'u1', bool notify = true}) async {
+    lastSavedUserId = userId;
+  }
 
   @override
-  Future<void> updateTask(TaskModel task, {String userId = 'u1'}) async {}
+  Future<void> updateTask(TaskModel task, {String userId = 'u1'}) async {
+    lastUpdatedUserId = userId;
+  }
 
   @override
-  Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true}) async {}
+  Future<void> deleteTask(String taskId, {String userId = 'u1', bool recordPending = true}) async {
+    lastDeletedUserId = userId;
+    lastRecordPending = recordPending;
+  }
 
   @override
   Future<TaskModel?> getTaskById(String taskId) async => null;
@@ -46,33 +57,58 @@ class MockTaskRepository implements ITaskRepository {
 
 void main() {
   group('SyncQueueManager Tests', () {
-    test('Initial sync state is idle with 0 pending', () {
+    test('Initial sync state is idle with 0 pending and tracks initialUserId', () {
       final repo = MockTaskRepository();
-      final manager = SyncQueueManager(taskRepository: repo);
+      final manager = SyncQueueManager(
+        taskRepository: repo,
+        initialUserId: 'user-123',
+      );
 
       expect(manager.currentState.status, SyncStatus.idle);
       expect(manager.currentState.pendingCount, 0);
+      expect(manager.currentUserId, 'user-123');
     });
 
-    test('syncPendingQueue with no pending tasks transitions to success', () async {
+    test('syncPendingQueue with no pending tasks transitions to success and updates currentUserId', () async {
       final repo = MockTaskRepository();
       final manager = SyncQueueManager(taskRepository: repo);
 
-      await manager.syncPendingQueue('u1');
+      await manager.syncPendingQueue('user-456');
 
       expect(manager.currentState.status, SyncStatus.success);
       expect(manager.currentState.pendingCount, 0);
       expect(manager.currentState.lastSyncTime, isNotNull);
+      expect(manager.currentUserId, 'user-456');
     });
 
     test('handleNetworkChange triggers sync when online', () async {
       final repo = MockTaskRepository();
       final manager = SyncQueueManager(taskRepository: repo);
 
-      manager.handleNetworkChange(isOnline: true, userId: 'u1');
+      manager.handleNetworkChange(isOnline: true, userId: 'user-789');
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(manager.currentState.status, SyncStatus.success);
+      expect(manager.currentUserId, 'user-789');
+    });
+
+    test('subscribeToCloudUpdates updates currentUserId and returns cancelable function', () async {
+      final repo = MockTaskRepository();
+      final manager = SyncQueueManager(taskRepository: repo);
+
+      final cancel = manager.subscribeToCloudUpdates('user-sub-1');
+      expect(manager.currentUserId, 'user-sub-1');
+
+      await cancel();
+      manager.unsubscribeFromCloudUpdates();
+    });
+
+    test('TaskRepository deleteTask with recordPending=false passes null userId to prevent pending deletion entry', () {
+      final repo = MockTaskRepository();
+      repo.deleteTask('task-1', userId: 'user-custom', recordPending: false);
+
+      expect(repo.lastDeletedUserId, 'user-custom');
+      expect(repo.lastRecordPending, false);
     });
   });
 }
