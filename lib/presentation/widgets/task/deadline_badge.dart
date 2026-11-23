@@ -18,15 +18,18 @@ class DeadlineBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (dueDate == null) return const SizedBox.shrink();
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final isOverdue = DateFormatter.isOverdue(dueDate, isCompleted);
     final text = DateFormatter.formatDeadline(dueDate);
 
     final fgColor = isCompleted
-        ? AppColors.textMuted
-        : (isOverdue ? AppColors.overdue : AppColors.textSecondary);
+        ? colorScheme.onSurfaceVariant
+        : (isOverdue ? AppColors.overdue : colorScheme.onSurfaceVariant);
     final bgColor = isOverdue && !isCompleted
-        ? AppColors.overdueBg
-        : AppColors.surfaceVariant;
+        ? (isDark ? AppColors.overdue.withValues(alpha: 0.18) : AppColors.overdueBg)
+        : colorScheme.surfaceContainerHighest;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

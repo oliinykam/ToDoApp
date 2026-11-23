@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/haptic_helper.dart';
@@ -26,11 +25,17 @@ class CustomButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final child = isLoading
-        ? const SizedBox(
+        ? SizedBox(
             height: 20,
             width: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: variant == ButtonVariant.outlined || variant == ButtonVariant.text
+                  ? colorScheme.primary
+                  : Colors.white,
+            ),
           )
         : Row(
             mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -69,8 +74,8 @@ class CustomButton extends StatelessWidget {
           child: ElevatedButton(
             onPressed: action,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryContainer,
-              foregroundColor: AppColors.primary,
+              backgroundColor: colorScheme.primaryContainer,
+              foregroundColor: colorScheme.onPrimaryContainer,
             ),
             child: child,
           ),
@@ -83,7 +88,7 @@ class CustomButton extends StatelessWidget {
           child: OutlinedButton(
             onPressed: action,
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.outline),
+              side: BorderSide(color: colorScheme.outline),
               shape: RoundedRectangleBorder(
                 borderRadius: AppDimensions.roundedMd,
               ),

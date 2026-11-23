@@ -176,6 +176,8 @@ class _TasksDashboardViewState extends State<_TasksDashboardView> {
     final state = taskCubit.state;
     final visibleTasks = state.visibleTasks;
     final projects = projectCubit.state.projects;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     final headerDate = DateFormatter.formatHeaderDate(DateTime.now());
 
@@ -189,7 +191,7 @@ class _TasksDashboardViewState extends State<_TasksDashboardView> {
           toolbarHeight: 68,
           centerTitle: false,
           titleSpacing: 8,
-          backgroundColor: AppColors.background,
+          backgroundColor: theme.scaffoldBackgroundColor,
           surfaceTintColor: Colors.transparent,
           leading: Padding(
             padding: const EdgeInsets.only(left: AppDimensions.lg),
@@ -204,20 +206,20 @@ class _TasksDashboardViewState extends State<_TasksDashboardView> {
                 child: CircleAvatar(
                   radius: 19,
                   backgroundColor: authState.isAuthenticated
-                      ? AppColors.primaryContainer
-                      : AppColors.surfaceVariant,
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerHighest,
                   child: authState.isAuthenticated
                       ? Text(
                           _getInitials(authState.user?.fullName, authState.user?.email),
                           style: AppTypography.titleMedium.copyWith(
-                            color: AppColors.primary,
+                            color: colorScheme.primary,
                             fontWeight: FontWeight.w700,
                           ),
                         )
-                      : const Icon(
+                      : Icon(
                           Icons.person_outline_rounded,
                           size: 20,
-                          color: AppColors.textSecondary,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                 ),
               ),
@@ -230,7 +232,7 @@ class _TasksDashboardViewState extends State<_TasksDashboardView> {
               Text(
                 headerDate,
                 style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textSecondary,
+                  color: colorScheme.onSurfaceVariant,
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                 ),
@@ -314,7 +316,7 @@ class _TasksDashboardViewState extends State<_TasksDashboardView> {
                 Icons.filter_list_rounded,
                 size: 22,
                 color: (state.selectedProjectId != null || state.selectedPriority != null)
-                    ? AppColors.primary
+                    ? colorScheme.primary
                     : null,
               ),
               tooltip: 'Фільтри',
@@ -487,6 +489,11 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isAlertActive = isAlert && badgeCount != null && badgeCount! > 0;
+
     return GestureDetector(
       onTap: () {
         HapticHelper.light();
@@ -497,10 +504,10 @@ class _TabButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppColors.primary
-              : (isAlert && badgeCount != null && badgeCount! > 0
-                  ? AppColors.overdueBg
-                  : AppColors.surfaceVariant),
+              ? colorScheme.primary
+              : (isAlertActive
+                  ? (isDark ? AppColors.overdue.withValues(alpha: 0.18) : AppColors.overdueBg)
+                  : colorScheme.surfaceContainerHighest),
           borderRadius: AppDimensions.roundedFull,
         ),
         child: Row(
@@ -510,10 +517,10 @@ class _TabButton extends StatelessWidget {
               label,
               style: AppTypography.labelMedium.copyWith(
                 color: isSelected
-                    ? Colors.white
-                    : (isAlert && badgeCount != null && badgeCount! > 0
+                    ? colorScheme.onPrimary
+                    : (isAlertActive
                         ? AppColors.overdue
-                        : AppColors.textSecondary),
+                        : colorScheme.onSurfaceVariant),
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -522,7 +529,7 @@ class _TabButton extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : AppColors.overdue,
+                  color: isSelected ? colorScheme.onPrimary : AppColors.overdue,
                   borderRadius: AppDimensions.roundedFull,
                 ),
                 child: Text(

@@ -31,7 +31,7 @@ class ProjectTasksSheet extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusXl)),
       ),
@@ -76,6 +76,9 @@ class ProjectTasksSheet extends StatelessWidget {
     final completedTasks = projectTasks.where((t) => t.isCompleted).length;
     final progress = totalTasks == 0 ? 0.0 : completedTasks / totalTasks;
     final pColor = _parseColor(project.colorHex);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.65,
@@ -111,7 +114,7 @@ class ProjectTasksSheet extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           '$completedTasks з $totalTasks виконано',
-                          style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                          style: AppTypography.bodySmall.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -130,7 +133,7 @@ class ProjectTasksSheet extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: AppColors.outline.withValues(alpha: 0.3),
+                  backgroundColor: colorScheme.outline.withValues(alpha: 0.3),
                   valueColor: AlwaysStoppedAnimation<Color>(pColor),
                 ),
               ),
@@ -138,7 +141,7 @@ class ProjectTasksSheet extends StatelessWidget {
 
               Text(
                 'Завдання категорії ($totalTasks)',
-                style: AppTypography.labelLarge.copyWith(color: AppColors.textSecondary),
+                style: AppTypography.labelLarge.copyWith(color: colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: AppDimensions.sm),
 
@@ -149,16 +152,16 @@ class ProjectTasksSheet extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.assignment_outlined, size: 48, color: AppColors.textMuted),
+                            Icon(Icons.assignment_outlined, size: 48, color: colorScheme.onSurfaceVariant),
                             const SizedBox(height: AppDimensions.md),
                             Text(
                               'У цій категорії ще немає завдань',
-                              style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary),
+                              style: AppTypography.titleMedium.copyWith(color: colorScheme.onSurfaceVariant),
                             ),
                             const SizedBox(height: AppDimensions.sm),
                             Text(
                               'Натисніть кнопку нижче, щоб додати перше завдання',
-                              style: AppTypography.bodySmall,
+                              style: AppTypography.bodySmall.copyWith(color: colorScheme.onSurfaceVariant),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -167,11 +170,11 @@ class ProjectTasksSheet extends StatelessWidget {
                     : ListView.separated(
                         controller: scrollController,
                         itemCount: projectTasks.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.outline),
+                        separatorBuilder: (_, __) => Divider(height: 1, color: colorScheme.outline),
                         itemBuilder: (context, index) {
                           final task = projectTasks[index];
-                          final priorityColor = AppColors.getPriorityColor(task.priority);
-                          final priorityBg = AppColors.getPriorityBgColor(task.priority);
+                          final priorityColor = AppColors.getPriorityColor(task.priority, isDark: isDark);
+                          final priorityBg = AppColors.getPriorityBgColor(task.priority, isDark: isDark);
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
@@ -199,7 +202,7 @@ class ProjectTasksSheet extends StatelessWidget {
                                         shape: BoxShape.circle,
                                         color: task.isCompleted ? AppColors.completed : Colors.transparent,
                                         border: Border.all(
-                                          color: task.isCompleted ? AppColors.completed : AppColors.outline,
+                                          color: task.isCompleted ? AppColors.completed : colorScheme.outline,
                                           width: 2,
                                         ),
                                       ),
@@ -222,8 +225,8 @@ class ProjectTasksSheet extends StatelessWidget {
                                                 ? TextDecoration.lineThrough
                                                 : TextDecoration.none,
                                             color: task.isCompleted
-                                                ? AppColors.textMuted
-                                                : AppColors.textPrimary,
+                                                ? colorScheme.onSurfaceVariant
+                                                : colorScheme.onSurface,
                                             fontWeight: task.isCompleted
                                                 ? FontWeight.normal
                                                 : FontWeight.w500,
@@ -240,7 +243,7 @@ class ProjectTasksSheet extends StatelessWidget {
                                                 size: 13,
                                                 color: task.isOverdue
                                                     ? AppColors.overdue
-                                                    : AppColors.textMuted,
+                                                    : colorScheme.onSurfaceVariant,
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
@@ -249,7 +252,7 @@ class ProjectTasksSheet extends StatelessWidget {
                                                   fontSize: 12,
                                                   color: task.isOverdue
                                                       ? AppColors.overdue
-                                                      : AppColors.textMuted,
+                                                      : colorScheme.onSurfaceVariant,
                                                 ),
                                               ),
                                             ],
@@ -276,7 +279,7 @@ class ProjectTasksSheet extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                                  Icon(Icons.chevron_right, size: 18, color: colorScheme.onSurfaceVariant),
                                 ],
                               ),
                             ),

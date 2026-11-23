@@ -332,18 +332,18 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
+                            color: Theme.of(context).colorScheme.primaryContainer,
                             borderRadius: AppDimensions.roundedMd,
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.event_available,
-                                  size: 18, color: AppColors.primary),
+                              Icon(Icons.event_available,
+                                  size: 18, color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 8),
                               Text(
                                 DateFormatter.formatDeadline(_dueDate),
                                 style: AppTypography.titleMedium.copyWith(
-                                  color: AppColors.primary,
+                                  color: Theme.of(context).colorScheme.onPrimaryContainer,
                                   fontSize: 14,
                                 ),
                               ),
@@ -436,14 +436,17 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                                         ? TextDecoration.lineThrough
                                         : null,
                                     color: _subtasks[i].isCompleted
-                                        ? AppColors.textMuted
-                                        : AppColors.textPrimary,
+                                        ? Theme.of(context).colorScheme.onSurfaceVariant
+                                        : Theme.of(context).colorScheme.onSurface,
                                   ),
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    size: 18, color: AppColors.textMuted),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                                 onPressed: () => _removeSubtask(i),
                               ),
                             ],
@@ -477,7 +480,9 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                         contentPadding: EdgeInsets.zero,
                         secondary: Icon(
                           _isPinned ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: _isPinned ? AppColors.star : AppColors.starInactive,
+                          color: _isPinned
+                              ? AppColors.star
+                              : Theme.of(context).colorScheme.outlineVariant,
                         ),
                         title: const Text('Закріпити зверху списку'),
                         value: _isPinned,

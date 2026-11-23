@@ -10,9 +10,11 @@ import 'data/repositories/auth_repository.dart';
 import 'data/repositories/task_repository.dart';
 import 'data/sync/network_monitor.dart';
 import 'data/sync/sync_queue_manager.dart';
+import 'domain/observers/task_observer.dart';
 import 'presentation/blocs/auth/auth_cubit.dart';
 import 'presentation/blocs/project/project_cubit.dart';
 import 'presentation/blocs/task/task_cubit.dart';
+import 'presentation/blocs/theme/theme_cubit.dart';
 import 'presentation/screens/home/home_screen.dart';
 
 void main() async {
@@ -35,6 +37,12 @@ void main() async {
   } catch (e) {
     debugPrint('Notification service initialization skipped or failed: $e');
   }
+
+  // Register GoF TaskObservers for reminders, gamification streaks, and audit logging
+  TaskEventPublisher.instance
+    ..subscribe(ReminderTaskObserver(notificationService))
+    ..subscribe(StreakGamificationObserver())
+    ..subscribe(AuditLogObserver());
 
   // 3. Initialize Repositories & DAOs (SQLite SSOT + Firebase)
   final taskRepository = TaskRepository();
@@ -73,20 +81,26 @@ void main() async {
     }
   }
 
+  // 6. Load saved theme preference
+  final themeCubit = ThemeCubit();
+  await themeCubit.loadTheme();
+
   runApp(ProfPracTodoApp(
     taskRepository: taskRepository,
     projectDao: projectDao,
     authRepository: authRepository,
     syncQueueManager: syncQueueManager,
+    themeCubit: themeCubit,
     initialUserId: initialUserId,
   ));
 }
 
-class ProfPracTodoApp extends StatelessWidget {
+class ProfPracTodoApp extends StatefulWidget {
   final TaskRepository? taskRepository;
   final ProjectDao? projectDao;
   final AuthRepository? authRepository;
   final SyncQueueManager? syncQueueManager;
+  final ThemeCubit? themeCubit;
   final String initialUserId;
 
   const ProfPracTodoApp({
@@ -95,37 +109,80 @@ class ProfPracTodoApp extends StatelessWidget {
     this.projectDao,
     this.authRepository,
     this.syncQueueManager,
+    this.themeCubit,
     this.initialUserId = 'u-andrii',
   });
+
+  @override
+  State<ProfPracTodoApp> createState() => _ProfPracTodoAppState();
+}
+
+class _ProfPracTodoAppState extends State<ProfPracTodoApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      final sync = widget.syncQueueManager;
+      final uid = sync?.currentUserId;
+      if (sync != null &&
+          sync.hasPendingScheduledSync &&
+          uid != null &&
+          uid.isNotEmpty &&
+          !uid.startsWith('guest-')) {
+        sync.syncPendingQueue(uid);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        if (widget.themeCubit != null)
+          BlocProvider<ThemeCubit>.value(value: widget.themeCubit!)
+        else
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
         BlocProvider<AuthCubit>(
-          create: (_) => AuthCubit(authRepository: authRepository),
+          create: (_) => AuthCubit(authRepository: widget.authRepository),
         ),
         BlocProvider<ProjectCubit>(
           create: (_) => ProjectCubit(
-            projectDao: projectDao,
-            syncManager: syncQueueManager,
-            userId: initialUserId,
+            projectDao: widget.projectDao,
+            syncManager: widget.syncQueueManager,
+            userId: widget.initialUserId,
           ),
         ),
         BlocProvider<TaskCubit>(
           create: (_) => TaskCubit(
-            repository: taskRepository,
-            syncManager: syncQueueManager,
-            userId: initialUserId,
+            repository: widget.taskRepository,
+            syncManager: widget.syncQueueManager,
+            userId: widget.initialUserId,
           ),
         ),
       ],
-      child: MaterialApp(
-        title: 'To-Do Planner (Варіант №25)',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        themeMode: ThemeMode.light,
-        home: const HomeScreen(),
+      child: BlocBuilder<ThemeCubit, ThemeMode>(
+        builder: (context, themeMode) {
+          return MaterialApp(
+            title: 'To-Do Planner (Варіант №25)',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeMode,
+            home: const HomeScreen(),
+          );
+        },
       ),
     );
   }

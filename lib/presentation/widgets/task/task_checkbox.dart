@@ -29,7 +29,9 @@ class TaskCheckbox extends StatelessWidget {
           color: isCompleted ? AppColors.completed : Colors.transparent,
           shape: BoxShape.circle,
           border: Border.all(
-            color: isCompleted ? AppColors.completed : AppColors.outlineVariant,
+            color: isCompleted
+                ? AppColors.completed
+                : Theme.of(context).colorScheme.outlineVariant,
             width: 2,
           ),
         ),

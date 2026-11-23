@@ -17,6 +17,7 @@ class SubtaskProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (total == 0) return const SizedBox.shrink();
 
+    final colorScheme = Theme.of(context).colorScheme;
     final ratio = completed / total;
     final isAllDone = completed == total;
 
@@ -26,13 +27,13 @@ class SubtaskProgressBar extends StatelessWidget {
         Icon(
           isAllDone ? Icons.check_circle : Icons.checklist_rounded,
           size: 14,
-          color: isAllDone ? AppColors.completed : AppColors.textMuted,
+          color: isAllDone ? AppColors.completed : colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: 4),
         Text(
           '$completed/$total',
           style: AppTypography.labelSmall.copyWith(
-            color: isAllDone ? AppColors.completed : AppColors.textSecondary,
+            color: isAllDone ? AppColors.completed : colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -44,9 +45,9 @@ class SubtaskProgressBar extends StatelessWidget {
             borderRadius: AppDimensions.roundedFull,
             child: LinearProgressIndicator(
               value: ratio,
-              backgroundColor: AppColors.outline,
+              backgroundColor: colorScheme.outline,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isAllDone ? AppColors.completed : AppColors.primary,
+                isAllDone ? AppColors.completed : colorScheme.primary,
               ),
             ),
           ),

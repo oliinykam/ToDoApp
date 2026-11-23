@@ -100,7 +100,7 @@ class _SortOptionTile extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, size: 22),
       title: Text(title, style: AppTypography.bodyLarge),
-      trailing: selected ? const Icon(Icons.check, color: Colors.blue) : null,
+      trailing: selected ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
       shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedMd),
       onTap: () {
         HapticHelper.light();

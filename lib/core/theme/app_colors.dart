@@ -27,10 +27,31 @@ class AppColors {
   static const Color outlineVariant = Color(0xFFCBD5E1);
   static const Color divider = Color(0xFFE2E8F0);
 
-  // Text Hierarchies
+  // Text Hierarchies (Light Mode)
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF475569);
   static const Color textMuted = Color(0xFF94A3B8);
+
+  // Dark Slate Palette (Dark Mode)
+  static const Color darkPrimary = Color(0xFF3B82F6);
+  static const Color darkPrimaryContainer = Color(0xFF1E3A8A);
+  static const Color darkOnPrimaryContainer = Color(0xFFDBEAFE);
+  static const Color darkSecondary = Color(0xFF2DD4BF);
+  static const Color darkSecondaryContainer = Color(0xFF134E4A);
+  static const Color darkOnSecondaryContainer = Color(0xFFCCFBF1);
+
+  static const Color darkBackground = Color(0xFF0F172A);
+  static const Color darkSurface = Color(0xFF1E293B);
+  static const Color darkSurfaceVariant = Color(0xFF334155);
+  static const Color darkCardColor = Color(0xFF1E293B);
+
+  static const Color darkOutline = Color(0xFF334155);
+  static const Color darkOutlineVariant = Color(0xFF475569);
+  static const Color darkDivider = Color(0xFF334155);
+
+  static const Color darkTextPrimary = Color(0xFFF8FAFC);
+  static const Color darkTextSecondary = Color(0xFF94A3B8);
+  static const Color darkTextMuted = Color(0xFF64748B);
 
   // 4 Priority Levels
   static const Color priorityCritical = Color(0xFFDC2626);
@@ -73,7 +94,20 @@ class AppColors {
   ];
 
   /// Returns foreground color for priority
-  static Color getPriorityColor(String priority) {
+  static Color getPriorityColor(String priority, {bool isDark = false}) {
+    if (isDark) {
+      switch (priority.toLowerCase()) {
+        case 'critical':
+          return const Color(0xFFF87171);
+        case 'high':
+          return const Color(0xFFFB923C);
+        case 'medium':
+          return const Color(0xFFFBBF24);
+        case 'low':
+        default:
+          return darkTextSecondary;
+      }
+    }
     switch (priority.toLowerCase()) {
       case 'critical':
         return priorityCritical;
@@ -88,7 +122,10 @@ class AppColors {
   }
 
   /// Returns background tint for priority badge
-  static Color getPriorityBgColor(String priority) {
+  static Color getPriorityBgColor(String priority, {bool isDark = false}) {
+    if (isDark) {
+      return getPriorityColor(priority, isDark: true).withValues(alpha: 0.16);
+    }
     switch (priority.toLowerCase()) {
       case 'critical':
         return priorityCriticalBg;

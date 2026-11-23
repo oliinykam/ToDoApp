@@ -27,8 +27,9 @@ class PriorityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fgColor = AppColors.getPriorityColor(priority);
-    final bgColor = AppColors.getPriorityBgColor(priority);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fgColor = AppColors.getPriorityColor(priority, isDark: isDark);
+    final bgColor = AppColors.getPriorityBgColor(priority, isDark: isDark);
     final label = _getPriorityLabel(priority);
 
     return Container(

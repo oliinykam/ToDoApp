@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/haptic_helper.dart';
@@ -42,6 +41,7 @@ class MigrationChoiceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.xl),
@@ -53,13 +53,13 @@ class MigrationChoiceSheet extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryContainer,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.cloud_sync_rounded,
-                    color: AppColors.primary,
+                    color: colorScheme.primary,
                     size: 26,
                   ),
                 ),
@@ -76,7 +76,7 @@ class MigrationChoiceSheet extends StatelessWidget {
                       Text(
                         'Знайдено $tasksCount локальних завдань',
                         style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -87,31 +87,33 @@ class MigrationChoiceSheet extends StatelessWidget {
             const SizedBox(height: AppDimensions.lg),
             Text(
               'Ви створили завдання в гостьовому режимі. Як ви бажаєте вчинити з ними при вході в акаунт?',
-              style: AppTypography.bodyMedium,
+              style: AppTypography.bodyMedium.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppDimensions.lg),
 
             // Option 1: Merge with account (Recommended)
             Card(
               elevation: 0,
-              color: AppColors.primaryContainer.withValues(alpha: 0.35),
+              color: colorScheme.primaryContainer.withValues(alpha: 0.35),
               shape: RoundedRectangleBorder(
                 borderRadius: AppDimensions.roundedMd,
                 side: BorderSide(
-                  color: AppColors.primary.withValues(alpha: 0.5),
+                  color: colorScheme.primary.withValues(alpha: 0.5),
                   width: 1.5,
                 ),
               ),
               child: ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.merge_type_rounded,
-                    color: Colors.white,
+                    color: colorScheme.onPrimary,
                     size: 20,
                   ),
                 ),
@@ -123,7 +125,9 @@ class MigrationChoiceSheet extends StatelessWidget {
                 ),
                 subtitle: Text(
                   'Додати локальні завдання до вашого хмарного акаунта',
-                  style: AppTypography.bodySmall,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 onTap: () {
                   HapticHelper.medium();
@@ -137,24 +141,24 @@ class MigrationChoiceSheet extends StatelessWidget {
             // Option 2: Discard and load only cloud
             Card(
               elevation: 0,
-              color: AppColors.surfaceVariant.withValues(alpha: 0.5),
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               shape: RoundedRectangleBorder(
                 borderRadius: AppDimensions.roundedMd,
-                side: const BorderSide(
-                  color: AppColors.outline,
+                side: BorderSide(
+                  color: colorScheme.outline,
                   width: 1,
                 ),
               ),
               child: ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: AppColors.surfaceVariant,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.cloud_download_outlined,
-                    color: AppColors.textSecondary,
+                    color: colorScheme.onSurfaceVariant,
                     size: 20,
                   ),
                 ),
@@ -164,7 +168,9 @@ class MigrationChoiceSheet extends StatelessWidget {
                 ),
                 subtitle: Text(
                   'Очистити гостьові записи та використовувати тільки дані акаунта',
-                  style: AppTypography.bodySmall,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 onTap: () {
                   HapticHelper.medium();

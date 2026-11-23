@@ -114,7 +114,9 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                           color: color,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: selectedColor == color ? Colors.black : Colors.transparent,
+                            color: selectedColor == color
+                                ? Theme.of(context).colorScheme.onSurface
+                                : Colors.transparent,
                             width: 2.5,
                           ),
                         ),
@@ -314,10 +316,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               ),
                               // Delete any project
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline,
                                   size: 20,
-                                  color: AppColors.textMuted,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                                 tooltip: 'Видалити проєкт',
                                 onPressed: () => _confirmDeleteProject(context, project),
@@ -326,7 +328,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               IconButton(
                                 icon: Icon(
                                   isExpanded ? Icons.expand_less : Icons.expand_more,
-                                  color: AppColors.textSecondary,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                                 tooltip: isExpanded ? 'Згорнути' : 'Розгорнути завдання',
                                 onPressed: () => _toggleExpand(project.id),
@@ -341,7 +343,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                             child: LinearProgressIndicator(
                               value: progress,
                               minHeight: 6,
-                              backgroundColor: AppColors.outline.withValues(alpha: 0.3),
+                              backgroundColor: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
                               valueColor: AlwaysStoppedAnimation<Color>(pColor),
                             ),
                           ),
@@ -356,7 +358,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       const SizedBox(height: AppDimensions.md),
-                                      const Divider(height: 1, color: AppColors.outline),
+                                      Divider(height: 1, color: Theme.of(context).colorScheme.outline),
                                       const SizedBox(height: AppDimensions.sm),
 
                                       // Section title with shortcut to full modal sheet
@@ -366,7 +368,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                           Text(
                                             'Короткий список ($totalTasks)',
                                             style: AppTypography.labelLarge.copyWith(
-                                              color: AppColors.textSecondary,
+                                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -396,17 +398,24 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                           width: double.infinity,
                                           padding: const EdgeInsets.all(AppDimensions.md),
                                           decoration: BoxDecoration(
-                                            color: AppColors.surfaceVariant.withValues(alpha: 0.4),
+                                            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                                             borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                                           ),
                                           child: Row(
                                             children: [
-                                              const Icon(Icons.assignment_outlined, size: 20, color: AppColors.textMuted),
+                                              Icon(
+                                                Icons.assignment_outlined,
+                                                size: 20,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                              ),
                                               const SizedBox(width: AppDimensions.sm),
-                                              const Expanded(
+                                              Expanded(
                                                 child: Text(
                                                   'У цьому проєкті ще немає завдань',
-                                                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                  ),
                                                 ),
                                               ),
                                               TextButton(
@@ -513,6 +522,7 @@ class _ProjectTaskItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDone = task.isCompleted as bool;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return InkWell(
       borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
@@ -530,7 +540,7 @@ class _ProjectTaskItem extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: isDone ? AppColors.completed : Colors.transparent,
                   border: Border.all(
-                    color: isDone ? AppColors.completed : AppColors.outline,
+                    color: isDone ? AppColors.completed : colorScheme.outline,
                     width: 1.8,
                   ),
                 ),
@@ -550,7 +560,7 @@ class _ProjectTaskItem extends StatelessWidget {
                       fontSize: 14,
                       fontWeight: isDone ? FontWeight.normal : FontWeight.w500,
                       decoration: isDone ? TextDecoration.lineThrough : null,
-                      color: isDone ? AppColors.textMuted : AppColors.textPrimary,
+                      color: isDone ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -562,14 +572,18 @@ class _ProjectTaskItem extends StatelessWidget {
                         Icon(
                           Icons.schedule_rounded,
                           size: 11,
-                          color: task.isOverdue as bool ? AppColors.overdue : AppColors.textMuted,
+                          color: task.isOverdue as bool
+                              ? AppColors.overdue
+                              : colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 3),
                         Text(
                           DateFormatter.formatDeadline(task.dueDate as DateTime?),
                           style: TextStyle(
                             fontSize: 11,
-                            color: task.isOverdue as bool ? AppColors.overdue : AppColors.textMuted,
+                            color: task.isOverdue as bool
+                                ? AppColors.overdue
+                                : colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

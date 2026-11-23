@@ -13,6 +13,7 @@ class SyncStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     Color dotColor;
     String label;
 
@@ -22,7 +23,7 @@ class SyncStatusBadge extends StatelessWidget {
         label = 'Синхронізація...';
         break;
       case 'local':
-        dotColor = AppColors.primary;
+        dotColor = colorScheme.primary;
         label = 'Локально';
         break;
       case 'pending':
@@ -43,9 +44,9 @@ class SyncStatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceVariant,
+        color: colorScheme.surfaceContainerHighest,
         borderRadius: AppDimensions.roundedFull,
-        border: Border.all(color: AppColors.outline),
+        border: Border.all(color: colorScheme.outline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -62,7 +63,7 @@ class SyncStatusBadge extends StatelessWidget {
           Text(
             label,
             style: AppTypography.labelSmall.copyWith(
-              color: AppColors.textSecondary,
+              color: colorScheme.onSurfaceVariant,
               fontSize: 10,
             ),
           ),

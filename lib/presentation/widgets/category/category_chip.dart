@@ -33,6 +33,7 @@ class CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final catColor = _parseColor(colorHex);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onTap: () {
@@ -43,10 +44,10 @@ class CategoryChip extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? catColor : AppColors.surface,
+          color: isSelected ? catColor : colorScheme.surface,
           borderRadius: AppDimensions.roundedFull,
           border: Border.all(
-            color: isSelected ? catColor : AppColors.outline,
+            color: isSelected ? catColor : colorScheme.outline,
             width: 1,
           ),
           boxShadow: isSelected
@@ -76,7 +77,7 @@ class CategoryChip extends StatelessWidget {
             Text(
               label,
               style: AppTypography.labelMedium.copyWith(
-                color: isSelected ? Colors.white : AppColors.textPrimary,
+                color: isSelected ? Colors.white : colorScheme.onSurface,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -87,13 +88,13 @@ class CategoryChip extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.25)
-                      : AppColors.surfaceVariant,
+                      : colorScheme.surfaceContainerHighest,
                   borderRadius: AppDimensions.roundedFull,
                 ),
                 child: Text(
                   '$count',
                   style: AppTypography.labelSmall.copyWith(
-                    color: isSelected ? Colors.white : AppColors.textSecondary,
+                    color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
                     fontSize: 10,
                   ),
                 ),

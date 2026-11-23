@@ -156,9 +156,10 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
         }
       },
       builder: (context, state) {
+        final colorScheme = Theme.of(context).colorScheme;
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusXl)),
           ),
           padding: EdgeInsets.only(
@@ -180,7 +181,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: AppColors.outline,
+                        color: colorScheme.outline,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -205,14 +206,16 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                     _isSignUp
                         ? 'Зареєструйтесь для збереження завдань у хмарі'
                         : 'Увійдіть для синхронізації з хмарою Firestore',
-                    style: AppTypography.bodySmall,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppDimensions.md),
 
                   // Segmented Tabs: Вхід / Реєстрація
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
+                      color: colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                     ),
                     padding: const EdgeInsets.all(4),
@@ -228,7 +231,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
-                                color: !_isSignUp ? AppColors.surface : Colors.transparent,
+                                color: !_isSignUp ? colorScheme.surface : Colors.transparent,
                                 borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
                                 boxShadow: !_isSignUp
                                     ? [
@@ -244,7 +247,9 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                                 'Вхід',
                                 textAlign: TextAlign.center,
                                 style: AppTypography.labelLarge.copyWith(
-                                  color: !_isSignUp ? AppColors.primary : AppColors.textMuted,
+                                  color: !_isSignUp
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
                                   fontWeight: !_isSignUp ? FontWeight.bold : FontWeight.normal,
                                 ),
                               ),
@@ -261,7 +266,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               decoration: BoxDecoration(
-                                color: _isSignUp ? AppColors.surface : Colors.transparent,
+                                color: _isSignUp ? colorScheme.surface : Colors.transparent,
                                 borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
                                 boxShadow: _isSignUp
                                     ? [
@@ -277,7 +282,9 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                                 'Реєстрація',
                                 textAlign: TextAlign.center,
                                 style: AppTypography.labelLarge.copyWith(
-                                  color: _isSignUp ? AppColors.primary : AppColors.textMuted,
+                                  color: _isSignUp
+                                      ? colorScheme.primary
+                                      : colorScheme.onSurfaceVariant,
                                   fontWeight: _isSignUp ? FontWeight.bold : FontWeight.normal,
                                 ),
                               ),
@@ -363,7 +370,7 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                         size: 20,
-                        color: AppColors.textMuted,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
@@ -391,7 +398,12 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                       const Expanded(child: Divider()),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.md),
-                        child: Text('або', style: AppTypography.bodySmall),
+                        child: Text(
+                          'або',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                       const Expanded(child: Divider()),
                     ],
@@ -402,16 +414,16 @@ class _AuthModalSheetState extends State<AuthModalSheet> {
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(AppDimensions.buttonHeight),
-                      side: const BorderSide(color: AppColors.outline),
+                      side: BorderSide(color: colorScheme.outline),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                       ),
-                      backgroundColor: AppColors.surface,
+                      backgroundColor: colorScheme.surface,
                     ),
                     icon: const Icon(Icons.g_mobiledata_rounded, size: 28, color: Colors.red),
                     label: Text(
                       'Увійти через Google',
-                      style: AppTypography.labelLarge.copyWith(color: AppColors.textPrimary),
+                      style: AppTypography.labelLarge.copyWith(color: colorScheme.onSurface),
                     ),
                     onPressed: state.isLoading ? null : _googleSignIn,
                   ),

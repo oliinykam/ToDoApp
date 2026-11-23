@@ -42,6 +42,7 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg, vertical: 5),
       child: ClipRRect(
@@ -123,15 +124,15 @@ class TaskCard extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: task.isCompleted
-                    ? AppColors.surfaceVariant.withValues(alpha: 0.6)
-                    : AppColors.cardColor,
+                    ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.6)
+                    : colorScheme.surface,
                 borderRadius: AppDimensions.roundedLg,
                 border: Border.all(
                   color: task.isPinned
                       ? AppColors.star.withValues(alpha: 0.5)
                       : (task.isOverdue && !task.isCompleted
                           ? AppColors.overdue.withValues(alpha: 0.4)
-                          : AppColors.outline),
+                          : colorScheme.outline),
                   width: task.isPinned ? 1.5 : 1.0,
                 ),
               ),
@@ -162,8 +163,8 @@ class TaskCard extends StatelessWidget {
                                     ? TextDecoration.lineThrough
                                     : TextDecoration.none,
                                 color: task.isCompleted
-                                    ? AppColors.textMuted
-                                    : AppColors.textPrimary,
+                                    ? colorScheme.onSurfaceVariant
+                                    : colorScheme.onSurface,
                               ),
                             ),
                             if (task.description != null && task.description!.isNotEmpty) ...[
@@ -173,9 +174,7 @@ class TaskCard extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTypography.bodySmall.copyWith(
-                                  color: task.isCompleted
-                                      ? AppColors.textMuted
-                                      : AppColors.textSecondary,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -210,7 +209,7 @@ class TaskCard extends StatelessWidget {
                                   size: 22,
                                   color: task.isPinned
                                       ? AppColors.star
-                                      : AppColors.starInactive,
+                                      : colorScheme.outlineVariant,
                                 ),
                               ),
                             ),
@@ -249,7 +248,7 @@ class TaskCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceVariant,
+                            color: colorScheme.surfaceContainerHighest,
                             borderRadius: AppDimensions.roundedFull,
                           ),
                           child: Row(
@@ -267,7 +266,7 @@ class TaskCard extends StatelessWidget {
                               Text(
                                 task.projectName!,
                                 style: AppTypography.labelSmall.copyWith(
-                                  color: AppColors.textSecondary,
+                                  color: colorScheme.onSurfaceVariant,
                                   fontSize: 10,
                                 ),
                               ),
@@ -281,13 +280,13 @@ class TaskCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceVariant,
+                            color: colorScheme.surfaceContainerHighest,
                             borderRadius: AppDimensions.roundedFull,
                           ),
                           child: Text(
                             '#${tag.name}',
                             style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.textMuted,
+                              color: colorScheme.onSurfaceVariant,
                               fontSize: 10,
                             ),
                           ),
