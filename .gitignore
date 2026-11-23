@@ -19,6 +19,8 @@ app.*.map.json
 # ==============================================================================
 # Android
 # ==============================================================================
+**/android/build/
+**/android/**/build/
 **/android/local.properties
 **/android/.gradle/
 **/android/captures/
@@ -125,3 +127,6 @@ $RECYCLE.BIN/
 .agents/
 .gemini/
 AGENT/
+
+# Local Developer Notes
+DEV/
