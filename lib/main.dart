@@ -175,7 +175,7 @@ class _ProfPracTodoAppState extends State<ProfPracTodoApp>
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) {
           return MaterialApp(
-            title: 'To-Do Planner (Варіант №25)',
+            title: 'To-Do Planner',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,

@@ -322,17 +322,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
-                        isDark ? 'assets/images/Icon_dark.png' : 'assets/images/Icon_white.png',
-                        width: 34,
-                        height: 34,
-                        fit: BoxFit.cover,
+                    leading: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: OverflowBox(
+                        maxWidth: 44,
+                        maxHeight: 44,
+                        child: Image.asset(
+                          isDark ? 'assets/images/Icon_dark.png' : 'assets/images/Icon_white.png',
+                          key: const ValueKey('about_app_icon'),
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                     title: const Text('Про застосунок'),
-                    subtitle: const Text('To-Do App (Варіант №25), v1.0.0'),
+                    subtitle: const Text('To-Do App, v1.0.0'),
                   ),
                 ],
               ),

@@ -293,9 +293,36 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
       app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.title, 'To-Do Planner');
+      expect(app.title, isNot(contains('Варіант')));
       expect(app.themeMode, ThemeMode.dark);
       expect(app.darkTheme?.brightness, Brightness.dark);
 
+      await themeCubit.close();
+    });
+
+    testWidgets('About tile aligns with settings tiles and omits variant label', (tester) async {
+      final authCubit = AuthCubit();
+      final taskCubit = TaskCubit();
+      final themeCubit = ThemeCubit(storage: _FakeSecureStorage());
+
+      await tester.pumpWidget(_buildTestableProfile(
+        authCubit: authCubit,
+        taskCubit: taskCubit,
+        themeCubit: themeCubit,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('about_app_icon')), findsOneWidget);
+      expect(find.text('To-Do App, v1.0.0'), findsOneWidget);
+      expect(find.textContaining('Варіант'), findsNothing);
+
+      final themeTitleLeft = tester.getTopLeft(find.text('Тема застосунку')).dx;
+      final aboutTitleLeft = tester.getTopLeft(find.text('Про застосунок')).dx;
+      expect((aboutTitleLeft - themeTitleLeft).abs(), lessThanOrEqualTo(1.0));
+
+      await authCubit.close();
+      await taskCubit.close();
       await themeCubit.close();
     });
   });
