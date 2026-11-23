@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
-import '../../../data/repositories/task_repository.dart';
+import '../../../data/sync/sync_queue_manager.dart';
 import '../../../domain/mock/mock_data.dart';
 import '../../../domain/models/task_model.dart';
+import '../../../domain/observers/task_observer.dart';
 import '../../../domain/repositories/i_sync_notification.dart';
 import '../../../domain/repositories/i_task_repository.dart';
 import '../../../domain/strategies/task_sort_strategy.dart';
@@ -197,15 +198,21 @@ class TaskCubit extends Cubit<TaskState> {
 
   String get userId => _userId;
 
-  void _syncWithCloudIfNeeded() {
-    if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
-      _syncManager!.syncPendingQueue(_userId);
+  void _scheduleCloudSyncIfNeeded() {
+    final sync = _syncManager;
+    if (sync != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      sync.scheduleSync(_userId);
     }
   }
 
   Future<bool> syncWithCloud() async {
-    if (_syncManager != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
-      await _syncManager!.syncPendingQueue(_userId);
+    final sync = _syncManager;
+    if (sync != null && _userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      if (sync is SyncQueueManager) {
+        await sync.syncPendingQueue(_userId, forceProjectsSync: true);
+      } else {
+        await sync.syncPendingQueue(_userId);
+      }
       return true;
     }
     return false;
@@ -248,29 +255,39 @@ class TaskCubit extends Cubit<TaskState> {
       }
     }
 
-    _syncWithCloudIfNeeded();
-    if (_syncManager != null) {
+    final sync = _syncManager;
+    if (sync != null) {
       if (!targetId.startsWith('guest-')) {
-        _syncManager!.subscribeToCloudUpdates(targetId);
+        sync.syncPendingQueue(targetId);
+        sync.subscribeToCloudUpdates(targetId);
       } else {
-        _syncManager!.unsubscribeFromCloudUpdates();
+        sync.unsubscribeFromCloudUpdates();
       }
     }
   }
 
-  void _saveToRepo(TaskModel task) {
-    _repository?.saveTask(task, userId: _userId);
-    _syncWithCloudIfNeeded();
+  Future<void> _saveToRepo(TaskModel task) async {
+    final repo = _repository;
+    if (repo != null) {
+      await repo.saveTask(task, userId: _userId);
+    }
+    _scheduleCloudSyncIfNeeded();
   }
 
-  void _updateInRepo(TaskModel task) {
-    _repository?.updateTask(task, userId: _userId);
-    _syncWithCloudIfNeeded();
+  Future<void> _updateInRepo(TaskModel task) async {
+    final repo = _repository;
+    if (repo != null) {
+      await repo.updateTask(task, userId: _userId);
+    }
+    _scheduleCloudSyncIfNeeded();
   }
 
-  void _deleteFromRepo(String taskId) {
-    _repository?.deleteTask(taskId, userId: _userId);
-    _syncWithCloudIfNeeded();
+  Future<void> _deleteFromRepo(String taskId) async {
+    final repo = _repository;
+    if (repo != null) {
+      await repo.deleteTask(taskId, userId: _userId);
+    }
+    _scheduleCloudSyncIfNeeded();
   }
 
   @override
@@ -282,25 +299,28 @@ class TaskCubit extends Cubit<TaskState> {
   /// Optimistic toggle completion for immediate UI feedback (< 50 ms)
   void toggleTaskCompletion(String taskId) {
     TaskModel? target;
+    bool becameCompleted = false;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
-        final newStatus = task.isCompleted ? 'todo' : 'completed';
-        final newCompletedAt = task.isCompleted ? null : DateTime.now();
+        final wasCompleted = task.isCompleted;
+        final newStatus = wasCompleted ? 'todo' : 'completed';
+        final newCompletedAt = wasCompleted ? null : DateTime.now();
 
         // Also update subtasks if completing main task
-        final updatedSubtasks = task.isCompleted
+        final updatedSubtasks = wasCompleted
             ? task.subtasks
             : task.subtasks.map((s) => s.copyWith(isCompleted: true)).toList();
 
         final updated = task.copyWith(
           status: newStatus,
           completedAt: newCompletedAt,
-          clearCompletedAt: task.isCompleted,
+          clearCompletedAt: wasCompleted,
           subtasks: updatedSubtasks,
           syncStatus: 'pending',
           updatedAt: DateTime.now(),
         );
         target = updated;
+        becameCompleted = !wasCompleted;
         return updated;
       }
       return task;
@@ -311,6 +331,14 @@ class TaskCubit extends Cubit<TaskState> {
     final targetTask = target;
     if (targetTask != null) {
       _updateInRepo(targetTask);
+      TaskEventPublisher.instance.notify(
+        TaskEvent(
+          type: becameCompleted
+              ? TaskLifecycleEvent.completed
+              : TaskLifecycleEvent.restored,
+          task: targetTask,
+        ),
+      );
     }
   }
 
@@ -341,8 +369,11 @@ class TaskCubit extends Cubit<TaskState> {
   /// Toggle subtask completion
   void toggleSubtaskCompletion(String taskId, String subtaskId) {
     TaskModel? target;
+    bool wasParentCompleted = false;
+    bool isParentCompleted = false;
     final updatedList = state.tasks.map((task) {
       if (task.id == taskId) {
+        wasParentCompleted = task.isCompleted;
         final updatedSubtasks = task.subtasks.map((sub) {
           if (sub.id == subtaskId) {
             return sub.copyWith(isCompleted: !sub.isCompleted);
@@ -363,6 +394,7 @@ class TaskCubit extends Cubit<TaskState> {
           updatedAt: DateTime.now(),
         );
         target = updated;
+        isParentCompleted = updated.isCompleted;
         return updated;
       }
       return task;
@@ -373,6 +405,15 @@ class TaskCubit extends Cubit<TaskState> {
     final targetTask = target;
     if (targetTask != null) {
       _updateInRepo(targetTask);
+      if (!wasParentCompleted && isParentCompleted) {
+        TaskEventPublisher.instance.notify(
+          TaskEvent(type: TaskLifecycleEvent.completed, task: targetTask),
+        );
+      } else if (wasParentCompleted && !isParentCompleted) {
+        TaskEventPublisher.instance.notify(
+          TaskEvent(type: TaskLifecycleEvent.restored, task: targetTask),
+        );
+      }
     }
   }
 
@@ -398,6 +439,9 @@ class TaskCubit extends Cubit<TaskState> {
     final targetTask = target;
     if (targetTask != null) {
       _updateInRepo(targetTask);
+      TaskEventPublisher.instance.notify(
+        TaskEvent(type: TaskLifecycleEvent.updated, task: targetTask),
+      );
     }
   }
 
@@ -415,6 +459,11 @@ class TaskCubit extends Cubit<TaskState> {
     ));
 
     _deleteFromRepo(taskId);
+    if (target != null) {
+      TaskEventPublisher.instance.notify(
+        TaskEvent(type: TaskLifecycleEvent.deleted, task: target),
+      );
+    }
   }
 
   /// Undo last deletion
@@ -428,16 +477,20 @@ class TaskCubit extends Cubit<TaskState> {
       ));
 
       _saveToRepo(target);
+      TaskEventPublisher.instance.notify(
+        TaskEvent(type: TaskLifecycleEvent.restored, task: target),
+      );
     }
   }
 
   /// Create new task or save edited task
   void saveTask(TaskModel task) {
     final existingIndex = state.tasks.indexWhere((t) => t.id == task.id);
+    final isUpdate = existingIndex >= 0;
     List<TaskModel> updated;
     TaskModel savedTask;
 
-    if (existingIndex >= 0) {
+    if (isUpdate) {
       savedTask = task.copyWith(
         updatedAt: DateTime.now(),
         syncStatus: 'pending',
@@ -462,6 +515,15 @@ class TaskCubit extends Cubit<TaskState> {
     }
 
     emit(state.copyWith(tasks: updated));
+
+    TaskEventPublisher.instance.notify(
+      TaskEvent(
+        type: isUpdate
+            ? TaskLifecycleEvent.updated
+            : TaskLifecycleEvent.created,
+        task: savedTask,
+      ),
+    );
   }
 
   void setFilterTab(TaskFilterTab tab) {

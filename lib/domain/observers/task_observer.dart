@@ -84,14 +84,21 @@ class ReminderTaskObserver implements TaskObserver {
       case TaskLifecycleEvent.created:
       case TaskLifecycleEvent.restored:
       case TaskLifecycleEvent.updated:
-        if (event.task.reminderInterval != null && event.task.dueDate != null) {
+        if (event.type == TaskLifecycleEvent.updated) {
+          notificationService.cancelRemindersForTask(event.task.id);
+        }
+        if (!event.task.isCompleted &&
+            event.task.reminderInterval != null &&
+            event.task.dueDate != null) {
           final remindAt = _calcRemindAt(event.task.dueDate!, event.task.reminderInterval!);
-          notificationService.scheduleReminder(
-            reminderId: 'rem-${event.task.id}',
-            taskId: event.task.id,
-            taskTitle: event.task.title,
-            scheduledAt: remindAt,
-          );
+          if (remindAt.isAfter(DateTime.now())) {
+            notificationService.scheduleReminder(
+              reminderId: 'rem-${event.task.id}',
+              taskId: event.task.id,
+              taskTitle: event.task.title,
+              scheduledAt: remindAt,
+            );
+          }
         }
         break;
     }

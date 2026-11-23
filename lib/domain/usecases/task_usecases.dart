@@ -141,6 +141,10 @@ class UpdateTaskUseCase {
       }
     }
 
+    TaskEventPublisher.instance.notify(
+      TaskEvent(type: TaskLifecycleEvent.updated, task: task),
+    );
+
     return task;
   }
 }
@@ -159,8 +163,20 @@ class DeleteTaskUseCase {
         _notifications = notifications;
 
   Future<void> execute(String taskId) async {
+    TaskModel? existing;
+    try {
+      existing = await _repo.getTaskById(taskId);
+    } catch (_) {}
+
     await _notifications.cancelRemindersForTask(taskId);
     await _repo.deleteTask(taskId);
+
+    TaskEventPublisher.instance.notify(
+      TaskEvent(
+        type: TaskLifecycleEvent.deleted,
+        task: existing ?? TaskModel(id: taskId, title: ''),
+      ),
+    );
   }
 }
 
@@ -237,6 +253,9 @@ class RestoreTaskUseCase {
     );
     // Use clearCompletedAt flag if your copyWith supports it
     await _repo.updateTask(restored);
+    TaskEventPublisher.instance.notify(
+      TaskEvent(type: TaskLifecycleEvent.restored, task: restored),
+    );
     return restored;
   }
 }
