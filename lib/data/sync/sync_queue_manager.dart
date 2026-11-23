@@ -58,6 +58,7 @@ class SyncQueueManager implements ISyncManager {
   final ProjectDao _projectDao;
   final FirebaseFirestore? _firestore;
   final NetworkMonitor? _networkMonitor;
+  final Duration _syncDebounceDuration;
   String? _currentUserId;
 
   final StreamController<SyncState> _syncStateController =
@@ -69,7 +70,11 @@ class SyncQueueManager implements ISyncManager {
   StreamSubscription<bool>? _networkSubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreSubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreProjectsSubscription;
+  Timer? _debounceTimer;
   bool _isSyncing = false;
+  bool _needsResync = false;
+  String? _pendingResyncUserId;
+  bool _projectsDirty = true;
 
   SyncQueueManager({
     required ITaskRepository taskRepository,
@@ -77,12 +82,14 @@ class SyncQueueManager implements ISyncManager {
     ProjectDao? projectDao,
     FirebaseFirestore? firestore,
     NetworkMonitor? networkMonitor,
+    Duration syncDebounceDuration = const Duration(seconds: 2),
     String? initialUserId,
   })  : _taskRepository = taskRepository,
         _taskDao = taskDao ?? TaskDao(),
         _projectDao = projectDao ?? ProjectDao(),
         _firestore = firestore,
         _networkMonitor = networkMonitor,
+        _syncDebounceDuration = syncDebounceDuration,
         _currentUserId = initialUserId {
     _initNetworkMonitoring();
   }
@@ -91,6 +98,7 @@ class SyncQueueManager implements ISyncManager {
   Stream<void> get onProjectsUpdated => _projectsUpdateController.stream;
   SyncState get currentState => _currentState;
   String? get currentUserId => _currentUserId;
+  bool get hasPendingScheduledSync => _debounceTimer?.isActive ?? false;
 
   void _emit(SyncState state) {
     _currentState = state;
@@ -119,9 +127,32 @@ class SyncQueueManager implements ISyncManager {
   }
 
   @override
-  Future<void> syncPendingQueue(String userId) async {
+  void scheduleSync(String userId, {bool projectsDirty = false}) {
+    if (userId.isEmpty || userId.startsWith('guest-')) return;
     _currentUserId = userId;
-    if (_isSyncing) return;
+    if (projectsDirty) {
+      _projectsDirty = true;
+    }
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_syncDebounceDuration, () {
+      _debounceTimer = null;
+      syncPendingQueue(userId);
+    });
+  }
+
+  @override
+  Future<void> syncPendingQueue(String userId, {bool forceProjectsSync = false}) async {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _currentUserId = userId;
+    if (forceProjectsSync) {
+      _projectsDirty = true;
+    }
+    if (_isSyncing) {
+      _needsResync = true;
+      _pendingResyncUserId = userId;
+      return;
+    }
     _isSyncing = true;
 
     _emit(_currentState.copyWith(status: SyncStatus.syncing, clearError: true));
@@ -153,9 +184,20 @@ class SyncQueueManager implements ISyncManager {
           pendingProjectDeletions = await _projectDao.getPendingDeletions(userId);
         } catch (_) {}
 
+        final shouldSyncProjects =
+            _projectsDirty || forceProjectsSync || pendingProjectDeletions.isNotEmpty;
+
         _emit(_currentState.copyWith(
           pendingCount: pendingTasks.length + pendingDeletions.length + pendingProjectDeletions.length,
         ));
+
+        if (pendingTasks.isEmpty &&
+            pendingDeletions.isEmpty &&
+            pendingProjectDeletions.isEmpty &&
+            !shouldSyncProjects) {
+          success = true;
+          break;
+        }
 
         final userDoc = firestore.collection('users').doc(userId);
         await userDoc.set({
@@ -207,29 +249,33 @@ class SyncQueueManager implements ISyncManager {
           );
         }
 
-        // 2. Synchronize projects
-        final projectBatch = firestore.batch();
-        for (final projId in pendingProjectDeletions) {
-          projectBatch.delete(userProjectsCollection.doc(projId));
-        }
+        // 2. Synchronize projects only when dirty or project deletions exist
+        if (shouldSyncProjects) {
+          final projectBatch = firestore.batch();
+          for (final projId in pendingProjectDeletions) {
+            projectBatch.delete(userProjectsCollection.doc(projId));
+          }
 
-        final localProjects = await _projectDao.getProjectsForUser(userId);
-        for (final p in localProjects) {
-          final projId = p['project_id'] as String;
-          projectBatch.set(userProjectsCollection.doc(projId), {
-            'id': projId,
-            'name': p['name'],
-            'color_hex': p['color_hex'] ?? '#2563EB',
-            'icon_name': p['icon_name'] ?? 'folder',
-            'is_default': (p['is_default'] as int? ?? 0) == 1,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }, SetOptions(merge: true));
-        }
+          final localProjects = await _projectDao.getProjectsForUser(userId);
+          for (final p in localProjects) {
+            final projId = p['project_id'] as String;
+            projectBatch.set(userProjectsCollection.doc(projId), {
+              'id': projId,
+              'name': p['name'],
+              'color_hex': p['color_hex'] ?? '#2563EB',
+              'icon_name': p['icon_name'] ?? 'folder',
+              'is_default': (p['is_default'] as int? ?? 0) == 1,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            }, SetOptions(merge: true));
+          }
 
-        await projectBatch.commit();
+          await projectBatch.commit();
 
-        for (final projId in pendingProjectDeletions) {
-          await _projectDao.removePendingDeletion(projId);
+          for (final projId in pendingProjectDeletions) {
+            await _projectDao.removePendingDeletion(projId);
+          }
+
+          _projectsDirty = false;
         }
 
         success = true;
@@ -246,6 +292,15 @@ class SyncQueueManager implements ISyncManager {
     }
 
     _isSyncing = false;
+
+    final followUpUserId = (_needsResync && success) ? _pendingResyncUserId : null;
+    _needsResync = false;
+    _pendingResyncUserId = null;
+
+    if (followUpUserId != null) {
+      await syncPendingQueue(followUpUserId);
+      return;
+    }
 
     if (success) {
       _emit(_currentState.copyWith(
@@ -408,6 +463,10 @@ class SyncQueueManager implements ISyncManager {
 
   @override
   void unsubscribeFromCloudUpdates() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _needsResync = false;
+    _pendingResyncUserId = null;
     _firestoreSubscription?.cancel();
     _firestoreSubscription = null;
     _firestoreProjectsSubscription?.cancel();
@@ -514,6 +573,10 @@ class SyncQueueManager implements ISyncManager {
   }
 
   void dispose() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _needsResync = false;
+    _pendingResyncUserId = null;
     _networkSubscription?.cancel();
     _firestoreSubscription?.cancel();
     _firestoreProjectsSubscription?.cancel();

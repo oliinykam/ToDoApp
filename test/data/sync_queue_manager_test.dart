@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prof_prac_todo/data/sync/sync_queue_manager.dart';
 import 'package:prof_prac_todo/domain/models/task_model.dart';
@@ -5,6 +6,8 @@ import 'package:prof_prac_todo/domain/repositories/i_task_repository.dart';
 
 class MockTaskRepository implements ITaskRepository {
   List<TaskModel> pendingTasks = [];
+  int getPendingCalls = 0;
+  Completer<void>? pendingDelayCompleter;
   String? lastSavedUserId;
   String? lastUpdatedUserId;
   String? lastDeletedUserId;
@@ -14,6 +17,10 @@ class MockTaskRepository implements ITaskRepository {
 
   @override
   Future<List<TaskModel>> getPendingMutations(String userId) async {
+    getPendingCalls++;
+    if (getPendingCalls == 1 && pendingDelayCompleter != null) {
+      await pendingDelayCompleter!.future;
+    }
     return pendingTasks;
   }
 
@@ -132,6 +139,92 @@ void main() {
       final manager = SyncQueueManager(taskRepository: repo);
 
       expect(manager.onProjectsUpdated, isA<Stream<void>>());
+      manager.dispose();
+    });
+
+    test('Debounce coalescing: 5 rapid scheduleSync calls trigger only 1 sync execution', () async {
+      final repo = MockTaskRepository();
+      final manager = SyncQueueManager(
+        taskRepository: repo,
+        syncDebounceDuration: const Duration(milliseconds: 50),
+      );
+
+      for (int i = 0; i < 5; i++) {
+        manager.scheduleSync('user-debounce');
+      }
+      expect(manager.hasPendingScheduledSync, true);
+      expect(repo.getPendingCalls, 0);
+
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(manager.hasPendingScheduledSync, false);
+      expect(repo.getPendingCalls, 1);
+      expect(manager.currentState.status, SyncStatus.success);
+      manager.dispose();
+    });
+
+    test('Mid-sync _needsResync: syncPendingQueue arriving while in flight runs a follow-up pass', () async {
+      final repo = MockTaskRepository();
+      final gate = Completer<void>();
+      repo.pendingDelayCompleter = gate;
+      final manager = SyncQueueManager(
+        taskRepository: repo,
+        syncDebounceDuration: const Duration(milliseconds: 20),
+      );
+
+      final firstPass = manager.syncPendingQueue('user-inflight');
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.getPendingCalls, 1);
+
+      // Enqueue second sync while first pass is still in flight
+      await manager.syncPendingQueue('user-inflight');
+      expect(repo.getPendingCalls, 1);
+
+      // Release first pass -> follow-up pass runs automatically
+      gate.complete();
+      await firstPass;
+
+      expect(repo.getPendingCalls, 2);
+      expect(manager.currentState.status, SyncStatus.success);
+      manager.dispose();
+    });
+
+    test('Immediate syncPendingQueue cancels pending debounce timer without duplicate execution', () async {
+      final repo = MockTaskRepository();
+      final manager = SyncQueueManager(
+        taskRepository: repo,
+        syncDebounceDuration: const Duration(milliseconds: 80),
+      );
+
+      manager.scheduleSync('user-flush');
+      expect(manager.hasPendingScheduledSync, true);
+
+      await manager.syncPendingQueue('user-flush');
+      expect(manager.hasPendingScheduledSync, false);
+      expect(repo.getPendingCalls, 1);
+
+      // Wait past original debounce window to verify timer does not double-fire
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(repo.getPendingCalls, 1);
+      manager.dispose();
+    });
+
+    test('unsubscribeFromCloudUpdates cancels pending debounce timer', () async {
+      final repo = MockTaskRepository();
+      final manager = SyncQueueManager(
+        taskRepository: repo,
+        syncDebounceDuration: const Duration(milliseconds: 60),
+      );
+
+      manager.scheduleSync('user-unsub');
+      expect(manager.hasPendingScheduledSync, true);
+
+      manager.unsubscribeFromCloudUpdates();
+      expect(manager.hasPendingScheduledSync, false);
+
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(repo.getPendingCalls, 0);
+      manager.dispose();
     });
   });
 }

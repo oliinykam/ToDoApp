@@ -4,6 +4,9 @@ abstract class ISyncManager {
   /// Should be called when connectivity is restored.
   Future<void> syncPendingQueue(String userId);
 
+  /// Schedule a debounced background sync for [userId].
+  void scheduleSync(String userId, {bool projectsDirty = false});
+
   /// Subscribe to Firestore real-time updates and merge them into SQLite.
   /// Returns a cancel function.
   Future<void> Function() subscribeToCloudUpdates(String userId);

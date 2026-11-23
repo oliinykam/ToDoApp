@@ -72,6 +72,12 @@ class ProjectCubit extends Cubit<ProjectState> {
     }
   }
 
+  void _scheduleSyncIfNeeded() {
+    if (_userId.isNotEmpty && !_userId.startsWith('guest-')) {
+      _syncManager?.scheduleSync(_userId, projectsDirty: true);
+    }
+  }
+
   Future<void> loadProjects() async {
     final dao = _projectDao;
     if (dao == null) return;
@@ -91,7 +97,7 @@ class ProjectCubit extends Cubit<ProjectState> {
         final seededRows = await dao.getProjectsForUser(_userId);
         final loaded = seededRows.map(_mapRowToProject).toList();
         emit(state.copyWith(projects: loaded));
-        _syncManager?.syncPendingQueue(_userId);
+        _scheduleSyncIfNeeded();
       } else {
         final loaded = rows.map(_mapRowToProject).toList();
         emit(state.copyWith(projects: loaded));
@@ -143,7 +149,7 @@ class ProjectCubit extends Cubit<ProjectState> {
         'icon_name': newProject.iconName,
         'is_default': 0,
       });
-      _syncManager?.syncPendingQueue(_userId);
+      _scheduleSyncIfNeeded();
     }
   }
 
@@ -157,7 +163,7 @@ class ProjectCubit extends Cubit<ProjectState> {
     final dao = _projectDao;
     if (dao != null) {
       await dao.deleteProject(projectId, userId: _userId);
-      _syncManager?.syncPendingQueue(_userId);
+      _scheduleSyncIfNeeded();
     }
   }
 
@@ -167,7 +173,7 @@ class ProjectCubit extends Cubit<ProjectState> {
       for (final p in state.projects) {
         await dao.deleteProject(p.id, userId: _userId);
       }
-      _syncManager?.syncPendingQueue(_userId);
+      _scheduleSyncIfNeeded();
     }
 
     emit(state.copyWith(
