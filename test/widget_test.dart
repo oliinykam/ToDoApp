@@ -12,7 +12,7 @@ void main() {
     expect(find.text('Нове завдання'), findsOneWidget);
   });
 
-  testWidgets('Navigating to Profile renders Streak banner and Heatmap', (WidgetTester tester) async {
+  testWidgets('Navigating to Profile renders Series banner and Heatmap', (WidgetTester tester) async {
     await tester.pumpWidget(const ProfPracTodoApp());
     await tester.pumpAndSettle(const Duration(seconds: 1));
 
@@ -22,7 +22,8 @@ void main() {
 
     // Verify Profile elements
     expect(find.text('Профіль та аналітика'), findsOneWidget);
-    expect(find.text('СТРІК'), findsOneWidget);
+    expect(find.text('СЕРІЯ'), findsOneWidget);
+    expect(find.text('СТРІК'), findsNothing);
     expect(find.text('Активність (Heatmap)'), findsOneWidget);
     expect(find.text('Менше'), findsOneWidget);
     expect(find.text('Більше'), findsOneWidget);
