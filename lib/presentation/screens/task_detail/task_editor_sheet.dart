@@ -261,18 +261,42 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                       // Priority Selection
                       Text('Пріоритет', style: AppTypography.labelLarge),
                       const SizedBox(height: AppDimensions.sm),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'critical', label: Text('Критичний')),
-                          ButtonSegment(value: 'high', label: Text('Високий')),
-                          ButtonSegment(value: 'medium', label: Text('Середній')),
-                          ButtonSegment(value: 'low', label: Text('Низький')),
-                        ],
-                        selected: {_priority},
-                        onSelectionChanged: (set) {
-                          HapticHelper.light();
-                          setState(() => _priority = set.first);
-                        },
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          style: ButtonStyle(
+                            padding: WidgetStateProperty.all(
+                              const EdgeInsets.symmetric(horizontal: 6),
+                            ),
+                            textStyle: WidgetStateProperty.all(
+                              AppTypography.labelMedium,
+                            ),
+                          ),
+                          segments: const [
+                            ButtonSegment(
+                              value: 'critical',
+                              label: Text('Критичний', maxLines: 1, softWrap: false),
+                            ),
+                            ButtonSegment(
+                              value: 'high',
+                              label: Text('Високий', maxLines: 1, softWrap: false),
+                            ),
+                            ButtonSegment(
+                              value: 'medium',
+                              label: Text('Середній', maxLines: 1, softWrap: false),
+                            ),
+                            ButtonSegment(
+                              value: 'low',
+                              label: Text('Низький', maxLines: 1, softWrap: false),
+                            ),
+                          ],
+                          selected: {_priority},
+                          onSelectionChanged: (set) {
+                            HapticHelper.light();
+                            setState(() => _priority = set.first);
+                          },
+                        ),
                       ),
                       const SizedBox(height: AppDimensions.lg),
 
@@ -401,6 +425,11 @@ class _TaskEditorSheetState extends State<TaskEditorSheet> {
                             selected: _reminderInterval == '24_hours_before',
                             onSelected: (val) => setState(() =>
                                 _reminderInterval = val ? '24_hours_before' : null),
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.access_time, size: 16),
+                            label: const Text('Свій час...'),
+                            onPressed: () {},
                           ),
                         ],
                       ),

@@ -153,3 +153,4 @@ class SmartTaskSortStrategy implements TaskSortStrategy {
     return list;
   }
 }
+
